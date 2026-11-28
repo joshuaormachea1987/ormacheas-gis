@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prospección B2B &amp; CRM GIS (Supabase) | Ormacheas Ingenieros</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased m-0 p-0">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center">GIS</div>
+        <div>
+          <div class="font-extrabold text-sm sm:text-base text-slate-900">Paso 3 · Motor de Prospección B2B &amp; CRM</div>
+          <div class="text-[11px] text-slate-500">Conectado a Supabase (`prospectos_seace`) · <span id="dbStatus" class="font-semibold text-blue-600">Inicia sesión para ver tu cartera</span></div>
+        </div>
+      </div>
+      <div class="text-xs font-bold text-slate-600">
+        Ormacheas Ingenieros — Soluciones GIS
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-5 py-7 space-y-6">
+
+    <!-- Login Admin Supabase -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 text-xs">
+      <div id="authLoggedOut" class="space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="text-slate-600">
+            <strong class="text-slate-900">Acceso Privado CRM:</strong> Inicia sesión con tu cuenta de Supabase para gestionar tus prospectos de SEACE / INFOBRAS.
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="loginEmail" type="email" placeholder="Correo admin" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+            <input id="loginPass" type="password" placeholder="Contraseña" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+            <button onclick="signIn()" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">Iniciar Sesión</button>
+          </div>
+        </div>
+        <div id="loginError" class="hidden font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
+      </div>
+
+      <div id="authLoggedIn" class="hidden flex items-center justify-between">
+        <div class="flex items-center gap-2 text-emerald-700 font-bold">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <span>CRM Activo: <span id="adminEmailLabel" class="underline"></span></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="loadProspects()" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 font-semibold">↻ Actualizar</button>
+          <button onclick="signOut()" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 font-semibold">Cerrar Sesión</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Rutina de Caza de Obras (Portales Oficiales) -->
+    <section class="bg-gradient-to-br from-blue-50 via-white to-sky-50 rounded-2xl border border-blue-200 p-5 space-y-4">
+      <div>
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-blue-700">Rutina Diaria (15 min)</span>
+        <h2 class="text-lg font-extrabold text-slate-900">Dónde detectar obras listas para graficación en Smallworld</h2>
+      </div>
+      <div class="grid md:grid-cols-3 gap-4 text-xs">
+        <div class="bg-white rounded-xl p-4 border border-slate-200 space-y-2">
+          <div class="font-extrabold text-blue-700">1. INFOBRAS (El filtro de oro)</div>
+          <p class="text-slate-600 leading-relaxed">
+            Busca obras por departamento (Piura, Cajamarca, Lambayeque, La Libertad, Áncash, Junín, Huánuco) con palabras clave <em>"electrificación rural"</em> o <em>"redes primarias"</em> y filtra <strong>Avance Físico entre 75 % y 95 %</strong>.
+          </p>
+          <a href="https://infobras.contraloria.gob.pe/" target="_blank" class="inline-block font-bold text-blue-600 hover:underline">Abrir INFOBRAS ↗</a>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 space-y-2">
+          <div class="font-extrabold text-blue-700">2. SEACE &amp; DGER - MINEM</div>
+          <p class="text-slate-600 leading-relaxed">
+            Revisa procesos con <em>Buena Pro</em> consentida de <strong>ENOSA, ENSA, Hidrandina, Electrocentro y DGER</strong>. Ahí obtienes el nombre exacto del consorcio, RUC, monto y plazo de término.
+          </p>
+          <a href="https://dger.minem.gob.pe/vista/obras/" target="_blank" class="inline-block font-bold text-blue-600 hover:underline">Ver Obras DGER - MINEM ↗</a>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 space-y-2">
+          <div class="font-extrabold text-rose-700">3. Telecom (Claro PNI)</div>
+          <p class="text-slate-600 leading-relaxed">
+            En LinkedIn busca <em>"Planta Externa"</em> + <em>"Claro Perú"</em> o <em>"FTTH"</em>. Identifica a sus contratistas homologadas y ofrece carga <em>As-Built</em> en Smallworld PNI para acelerar sus liquidaciones.
+          </p>
+          <a href="https://www.linkedin.com/search/results/people/?keywords=Planta%20Externa%20Claro%20Peru" target="_blank" class="inline-block font-bold text-rose-600 hover:underline">Buscar en LinkedIn ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Formulario Registrar Nuevo Prospecto + Tabla CRM -->
+    <div id="crmSection" class="grid lg:grid-cols-12 gap-6 items-start opacity-60 pointer-events-none">
+      <!-- Nuevo Prospecto -->
+      <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3 text-xs">
+        <h3 class="font-extrabold text-sm text-slate-900">Registrar Obra / Prospecto</h3>
+        <div class="grid grid-cols-2 gap-2.5">
+          <label class="space-y-1">
+            <span class="font-bold text-slate-700">Código CUI / Obra</span>
+            <input id="pCodigo" type="text" placeholder="Ej. 2458910" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+          <label class="space-y-1">
+            <span class="font-bold text-slate-700">Avance Físico (%)</span>
+            <input id="pAvance" type="number" min="0" max="100" value="85" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+          <label class="col-span-2 space-y-1">
+            <span class="font-bold text-slate-700">Nombre de la Obra</span>
+            <input id="pObra" type="text" placeholder="Ej. Electrificación Rural 12 localidades..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+          <label class="space-y-1">
+            <span class="font-bold text-slate-700">Concesionaria</span>
+            <select id="pConc" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50">
+              <option>HIDRANDINA</option>
+              <option>ELECTROCENTRO</option>
+              <option>ENOSA</option>
+              <option>ENSA</option>
+              <option>CLARO PNI</option>
+              <option>DGER / Otra</option>
+            </select>
+          </label>
+          <label class="space-y-1">
+            <span class="font-bold text-slate-700">RUC Contratista</span>
+            <input id="pRuc" type="text" placeholder="20XXXXXXXXX" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+          <label class="col-span-2 space-y-1">
+            <span class="font-bold text-slate-700">Empresa Contratista / Consorcio</span>
+            <input id="pContratista" type="text" placeholder="Ej. Consorcio Energético del Norte" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+          <label class="space-y-1">
+            <span class="font-bold text-slate-700">Contacto / Residente</span>
+            <input id="pContacto" type="text" placeholder="Ing. Nombre Apellido" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+          <label class="space-y-1">
+            <span class="font-bold text-slate-700">Teléfono / WhatsApp</span>
+            <input id="pTel" type="text" placeholder="9XXXXXXXX" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+          <label class="col-span-2 space-y-1">
+            <span class="font-bold text-slate-700">Notas / Correo</span>
+            <input id="pNotas" type="text" placeholder="correo@empresa.com · Fecha fin estimada..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+        </div>
+        <button onclick="addProspect()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold">
+          + Guardar Prospecto en Supabase
+        </button>
+        <div id="crmMsg" class="hidden text-xs font-bold rounded-lg px-3 py-2 border"></div>
+      </section>
+
+      <!-- Lista de Prospectos -->
+      <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-extrabold text-sm text-slate-900">Cartera de Obras Detectadas</h3>
+          <select id="filterEstado" onchange="renderProspects()" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 font-semibold">
+            <option value="ALL">Todos los estados</option>
+            <option value="por_contactar">Por contactar</option>
+            <option value="contactado">Contactado</option>
+            <option value="cotizado">Cotizado</option>
+            <option value="cerrado">Cerrado</option>
+          </select>
+        </div>
+        <div id="prospectsList" class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+          <div class="text-slate-400 text-center py-8">Inicia sesión arriba para cargar tus prospectos de Supabase.</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Generador de Guiones de Contacto -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-extrabold text-base text-slate-900">Guiones Listos de Contacto B2B</h2>
+          <p class="text-xs text-slate-500">Haz clic en "Preparar Mensaje" en cualquier prospecto de tu lista o personaliza los campos aquí.</p>
+        </div>
+        <div class="flex gap-2 text-xs">
+          <input id="gContacto" type="text" value="Ingeniero" oninput="updateScripts()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 w-32" placeholder="Contacto" />
+          <input id="gEmpresa" type="text" value="[Empresa]" oninput="updateScripts()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 w-36" placeholder="Empresa" />
+          <input id="gObra" type="text" value="[Nombre de la Obra]" oninput="updateScripts()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 w-44" placeholder="Obra" />
+          <input id="gConc" type="text" value="Hidrandina" oninput="updateScripts()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 w-28" placeholder="Concesionaria" />
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-4 text-xs">
+        <div class="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2 flex flex-col justify-between">
+          <div class="space-y-1.5">
+            <div class="font-extrabold text-emerald-700">Guion 1 · WhatsApp Directo (Residente)</div>
+            <textarea id="scriptWA" rows="7" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-[11px] leading-relaxed"></textarea>
+          </div>
+          <button onclick="copyScript('scriptWA', this)" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Copiar WhatsApp</button>
+        </div>
+
+        <div class="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2 flex flex-col justify-between">
+          <div class="space-y-1.5">
+            <div class="font-extrabold text-blue-700">Guion 2 · Correo Formal (Gerencia / OT)</div>
+            <textarea id="scriptMail" rows="7" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-[11px] leading-relaxed"></textarea>
+          </div>
+          <button onclick="copyScript('scriptMail', this)" class="w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">Copiar Correo</button>
+        </div>
+
+        <div class="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2 flex flex-col justify-between">
+          <div class="space-y-1.5">
+            <div class="font-extrabold text-indigo-700">Guion 3 · LinkedIn (Conexión / InMail)</div>
+            <textarea id="scriptLI" rows="7" class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-[11px] leading-relaxed"></textarea>
+          </div>
+          <button onclick="copyScript('scriptLI', this)" class="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">Copiar LinkedIn</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SUPABASE_URL = 'https://proskulsagclvnmzkuyx.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InByb3NrdWxzYWdjbHZubXprdXl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1NzM4ODQsImV4cCI6MjExMTE0OTg4NH0.t4NAaBe8WFOh5LiTDSaiNOX75BtvyJwD_6Dns1h6tBE';
+
+    let accessToken = null;
+    let prospects = [];
+
+    function updateScripts() {
+      const c = document.getElementById('gContacto').value || 'Ingeniero';
+      const e = document.getElementById('gEmpresa').value || '[Empresa]';
+      const o = document.getElementById('gObra').value || '[Obra]';
+      const conc = document.getElementById('gConc').value || '[Concesionaria]';
+
+      document.getElementById('scriptWA').value =
+`Estimado ${c}, le saluda el equipo de Ormacheas Ingenieros - Soluciones GIS. Vimos que ${e} viene ejecutando la obra "${o}". Si ya están próximos al cierre y requieren la graficación en GE Smallworld Electric Office para ${conc}, contamos con +2,100 localidades cargadas en ENOSA, ENSA y Electrocentro (depuración en QGIS/AutoCAD incluida para evitar observaciones y penalidades). ¿Le comparto nuestro portafolio y tarifario referencial?`;
+
+      document.getElementById('scriptMail').value =
+`Asunto: Apoyo especializado en Graficación GIS Smallworld – ${o} (${conc})\n\nEstimados ${e},\n\nSomos Ormacheas Ingenieros - Soluciones GIS, especialistas en graficación y supervisión en GE Smallworld Electric Office (LP, RP, RS y SED) con +6 años de experiencia y +2,100 localidades aprobadas en Grupo Distriluz.\n\nSi su proyecto "${o}" se encuentra en etapa de planos As-Built y carga GIS, realizamos auditoría previa en QGIS/AutoCAD/Excel para garantizar cero rebotes en ${conc}.\n\nQuedamos atentos para enviarles una cotización en menos de 24h. Contacto directo: +51 968 111 592.`;
+
+      document.getElementById('scriptLI').value =
+`Hola ${c}, gusto en saludarle. Vi que lideran proyectos en ${e}. En Ormacheas Ingenieros apoyamos a contratistas eléctricas con la graficación GIS en GE Smallworld Electric Office (Distriluz y Claro PNI) para acelerar la recepción y liquidación sin observaciones. Si necesitan respaldo técnico en sus cierres de obra, quedo a disposición.`;
+    }
+
+    function copyScript(id, btn) {
+      const txt = document.getElementById(id).value;
+      navigator.clipboard.writeText(txt).then(() => {
+        const prev = btn.textContent;
+        btn.textContent = '✓ ¡Copiado!';
+        setTimeout(() => btn.textContent = prev, 1800);
+      });
+    }
+
+    async function signIn() {
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPass').value;
+      const errEl = document.getElementById('loginError');
+      errEl.classList.add('hidden');
+      if (!email || !password) {
+        errEl.textContent = 'Ingresa correo y contraseña.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+          method: 'POST',
+          headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = 'Error: ' + (data.error_description || data.msg || 'Credenciales inválidas');
+          errEl.classList.remove('hidden');
+          return;
+        }
+        accessToken = data.access_token;
+        document.getElementById('authLoggedOut').classList.add('hidden');
+        document.getElementById('authLoggedIn').classList.remove('hidden');
+        document.getElementById('adminEmailLabel').textContent = email;
+        const crm = document.getElementById('crmSection');
+        crm.classList.remove('opacity-60', 'pointer-events-none');
+        await loadProspects();
+      } catch (err) {
+        errEl.textContent = 'Error de conexión: ' + err.message;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function signOut() {
+      accessToken = null;
+      prospects = [];
+      document.getElementById('authLoggedOut').classList.remove('hidden');
+      document.getElementById('authLoggedIn').classList.add('hidden');
+      document.getElementById('crmSection').classList.add('opacity-60', 'pointer-events-none');
+      document.getElementById('dbStatus').textContent = 'Inicia sesión para ver tu cartera';
+      document.getElementById('prospectsList').innerHTML = '<div class="text-slate-400 text-center py-8">Inicia sesión arriba para cargar tus prospectos.</div>';
+    }
+
+    async function loadProspects() {
+      if (!accessToken) return;
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/prospectos_seace?select=*&order=created_at.desc`, {
+        headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}` }
+      });
+      if (res.ok) {
+        prospects = await res.json();
+        document.getElementById('dbStatus').textContent = `${prospects.length} prospecto(s) en cartera`;
+        renderProspects();
+      }
+    }
+
+    async function addProspect() {
+      if (!accessToken) return;
+      const payload = {
+        codigo_obra: document.getElementById('pCodigo').value.trim(),
+        avance_fisico_pct: parseFloat(document.getElementById('pAvance').value || '0'),
+        nombre_obra: document.getElementById('pObra').value.trim(),
+        concesionaria: document.getElementById('pConc').value,
+        ruc_contratista: document.getElementById('pRuc').value.trim(),
+        contratista: document.getElementById('pContratista').value.trim(),
+        contacto_nombre: document.getElementById('pContacto').value.trim(),
+        telefono: document.getElementById('pTel').value.trim(),
+        notas: document.getElementById('pNotas').value.trim(),
+        estado: 'por_contactar'
+      };
+      if (!payload.nombre_obra || !payload.contratista) return;
+
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/prospectos_seace`, {
+        method: 'POST',
+        headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        ['pCodigo', 'pObra', 'pRuc', 'pContratista', 'pContacto', 'pTel', 'pNotas'].forEach(id => document.getElementById(id).value = '');
+        await loadProspects();
+      }
+    }
+
+    async function updateEstado(id, estado) {
+      await fetch(`${SUPABASE_URL}/rest/v1/prospectos_seace?id=eq.${id}`, {
+        method: 'PATCH',
+        headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ estado })
+      });
+      await loadProspects();
+    }
+
+    function loadIntoScripts(p) {
+      document.getElementById('gContacto').value = p.contacto_nombre || 'Ingeniero';
+      document.getElementById('gEmpresa').value = p.contratista;
+      document.getElementById('gObra').value = p.nombre_obra;
+      document.getElementById('gConc').value = p.concesionaria;
+      updateScripts();
+    }
+
+    function renderProspects() {
+      const filter = document.getElementById('filterEstado').value;
+      const list = document.getElementById('prospectsList');
+      const filtered = filter === 'ALL' ? prospects : prospects.filter(p => p.estado === filter);
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="text-slate-400 text-center py-8">No hay prospectos registrados aún.</div>';
+        return;
+      }
+      list.innerHTML = filtered.map(p => `
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-extrabold text-slate-900">${p.contratista} <span class="text-blue-600">(${p.concesionaria})</span></div>
+              <div class="text-[11px] text-slate-600">${p.nombre_obra}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] shrink-0">${p.avance_fisico_pct}% avance</span>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200 text-[11px]">
+            <div class="text-slate-600">${p.contacto_nombre || 'Sin contacto'} · ${p.telefono || 'Sin tel.'}</div>
+            <div class="flex items-center gap-1.5">
+              <button onclick='loadIntoScripts(${JSON.stringify(p).replace(/'/g, "&apos;")})' class="px-2.5 py-1 rounded bg-blue-600 text-white font-bold">Preparar Mensaje</button>
+              <select onchange="updateEstado(${p.id}, this.value)" class="px-2 py-1 rounded border border-slate-300 bg-white font-semibold">
+                <option value="por_contactar" ${p.estado==='por_contactar'?'selected':''}>Por contactar</option>
+                <option value="contactado" ${p.estado==='contactado'?'selected':''}>Contactado</option>
+                <option value="cotizado" ${p.estado==='cotizado'?'selected':''}>Cotizado</option>
+                <option value="cerrado" ${p.estado==='cerrado'?'selected':''}>Cerrado</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('loginPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') signIn(); });
+    updateScripts();
+  </script>
+</body>
+</html>

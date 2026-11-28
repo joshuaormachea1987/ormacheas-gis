@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cotizador Ejecutivo GIS (Supabase) | Ormacheas Ingenieros</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .print-sheet {
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+      @page { margin: 12mm; size: A4; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased m-0 p-0">
+
+  <!-- Barra superior de herramientas (solo pantalla) -->
+  <div class="no-print sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center">GIS</div>
+        <div>
+          <div class="font-bold text-sm text-slate-900">Cotizador Ejecutivo — Ormacheas Ingenieros</div>
+          <div class="text-[11px] text-slate-500">Tarifario en vivo desde Supabase · <span id="dbStatus" class="font-semibold text-blue-600">Cargando...</span></div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="saveQuoteToDB()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+          Guardar Cotización en BD
+        </button>
+        <button onclick="window.print()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">
+          Imprimir / Guardar PDF Ejecutivo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-6xl mx-auto px-4 py-6 grid lg:grid-cols-12 gap-6 items-start">
+
+    <!-- Panel de Edición (no se imprime) -->
+    <aside class="no-print lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
+      <div id="saveBanner" class="hidden rounded-xl px-3 py-2 text-xs font-bold border"></div>
+
+      <div class="border-b border-slate-100 pb-3">
+        <h2 class="font-extrabold text-base text-slate-900">1. Datos del Cliente y Obra</h2>
+        <p class="text-xs text-slate-500">Completa los campos y la vista previa se actualizará al instante.</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <label class="space-y-1">
+          <span class="font-bold text-slate-700">Cotización N°</span>
+          <input id="inNum" type="text" value="2026-11/001" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50" />
+        </label>
+        <label class="space-y-1">
+          <span class="font-bold text-slate-700">Validez (días hábiles)</span>
+          <input id="inValidez" type="text" value="10 días hábiles" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50" />
+        </label>
+        <label class="col-span-2 space-y-1">
+          <span class="font-bold text-slate-700">Empresa / Consorcio</span>
+          <input id="inCliente" type="text" value="PACOSA S.A.C." class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50" />
+        </label>
+        <label class="space-y-1">
+          <span class="font-bold text-slate-700">RUC</span>
+          <input id="inRuc" type="text" value="20508540605" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50" />
+        </label>
+        <label class="space-y-1">
+          <span class="font-bold text-slate-700">Concesionaria Final</span>
+          <select id="inConc" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50">
+            <option>ENOSA S.A. (Distriluz)</option>
+            <option>ELECTROCENTRO S.A. (Distriluz)</option>
+            <option>ENSA S.A. (Distriluz)</option>
+            <option>HIDRANDINA S.A. (Distriluz)</option>
+            <option>CLARO PERÚ (PNI)</option>
+            <option>Otra Concesionaria</option>
+          </select>
+        </label>
+        <label class="col-span-2 space-y-1">
+          <span class="font-bold text-slate-700">Atención (Residente / Gerente)</span>
+          <input id="inAtencion" type="text" value="Ing. Residente de Obra" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50" />
+        </label>
+        <label class="col-span-2 space-y-1">
+          <span class="font-bold text-slate-700">Nombre de Obra / Proyecto</span>
+          <textarea id="inObra" rows="2" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50">AMPLIACIÓN DE REDES DE DISTRIBUCIÓN ELÉCTRICA MT/BT — ZONA NORTE</textarea>
+        </label>
+      </div>
+
+      <div class="border-t border-slate-100 pt-4 space-y-3">
+        <h2 class="font-extrabold text-base text-slate-900">2. Modalidad y Condiciones</h2>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <label class="space-y-1">
+            <span class="font-bold text-slate-700">Modalidad de Cotización</span>
+            <select id="inModo" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50">
+              <option value="unitario">Por Unidades Constructivas</option>
+              <option value="global">Monto Global (Suma Alzada)</option>
+            </select>
+          </label>
+          <label class="space-y-1">
+            <span class="font-bold text-slate-700">Comprobante / Impuesto</span>
+            <select id="inIgv" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50">
+              <option value="0">Recibo por Honorarios (0%)</option>
+              <option value="18">Factura (+18% IGV)</option>
+            </select>
+          </label>
+          <label id="globalBox" class="col-span-2 space-y-1 hidden">
+            <span class="font-bold text-slate-700">Monto Global Base (S/)</span>
+            <input id="inGlobal" type="number" step="50" value="6000" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+          <label class="space-y-1">
+            <span class="font-bold text-slate-700">Depuración CAD/Excel (%)</span>
+            <input id="inRecargo" type="number" min="0" max="50" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+          <label class="space-y-1">
+            <span class="font-bold text-slate-700">Descuento (%)</span>
+            <input id="inDesc" type="number" min="0" max="50" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+          <label class="space-y-1">
+            <span class="font-bold text-slate-700">Plazo de Entrega</span>
+            <input id="inPlazo" type="text" value="10 días hábiles" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+          <label class="space-y-1">
+            <span class="font-bold text-slate-700">Rondas de Observaciones</span>
+            <input id="inRondas" type="text" value="Hasta 2 rondas incluidas" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+          <label class="col-span-2 space-y-1">
+            <span class="font-bold text-slate-700">Forma de Pago</span>
+            <input id="inPago" type="text" value="50% de adelanto al inicio y 50% contra conformidad de carga GIS" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50" />
+          </label>
+        </div>
+      </div>
+
+      <div id="unitEditor" class="border-t border-slate-100 pt-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-extrabold text-sm text-slate-900">3. Metrados de Obra</h2>
+          <div class="flex items-center gap-1.5">
+            <button onclick="clearQuantities()" class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold">
+              Limpiar a 0
+            </button>
+            <button onclick="loadTariffFromDB()" class="px-2.5 py-1 rounded-md border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold">
+              ↻ Sincronizar BD
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-12 gap-1.5 px-2 text-[10px] font-bold uppercase text-slate-400">
+          <div class="col-span-6">Componente</div>
+          <div class="col-span-3 text-right">Cant.</div>
+          <div class="col-span-3 text-right">Tarifa (S/)</div>
+        </div>
+        <div id="itemsContainer" class="max-h-72 overflow-y-auto pr-1 space-y-1.5 text-xs"></div>
+      </div>
+    </aside>
+
+    <!-- Vista Previa Documento Ejecutivo A4 -->
+    <main class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-lg p-7 sm:p-9 print-sheet space-y-5 text-xs">
+      <!-- Membrete -->
+      <div class="flex items-start justify-between gap-4 border-b-2 border-blue-600 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0">GIS</div>
+          <div>
+            <div class="text-base font-extrabold text-slate-900 tracking-tight">ORMACHEAS INGENIEROS — SOLUCIONES GIS</div>
+            <div class="text-[11px] text-blue-700 font-semibold">Especialistas en Graficación y Supervisión GE Smallworld Electric Office</div>
+            <div class="text-[11px] text-slate-500">RUC: 10441821170 · Piura, Perú · +51 968 111 592 · jormachea1990@hotmail.com</div>
+          </div>
+        </div>
+        <div class="text-right bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 shrink-0">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Cotización Técnica</div>
+          <div id="outNum" class="text-sm font-extrabold text-blue-700">N° 2026-11/001</div>
+          <div id="outFecha" class="text-[10px] text-slate-500"></div>
+        </div>
+      </div>
+
+      <!-- Datos Cliente -->
+      <div class="grid grid-cols-2 gap-x-6 gap-y-1.5 bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-[11px]">
+        <div><span class="font-bold text-slate-600">Cliente:</span> <span id="outCliente" class="font-bold text-slate-900"></span></div>
+        <div><span class="font-bold text-slate-600">RUC:</span> <span id="outRuc" class="text-slate-900"></span></div>
+        <div><span class="font-bold text-slate-600">Atención:</span> <span id="outAtencion" class="text-slate-900"></span></div>
+        <div><span class="font-bold text-slate-600">Concesionaria:</span> <span id="outConc" class="font-semibold text-blue-700"></span></div>
+        <div class="col-span-2 pt-1 border-t border-slate-200 mt-1">
+          <span class="font-bold text-slate-600">Referencia / Obra:</span> <span id="outObra" class="text-slate-900 font-medium"></span>
+        </div>
+      </div>
+
+      <!-- Tabla Económica -->
+      <div>
+        <table class="w-full border-collapse text-[11px]">
+          <thead>
+            <tr class="bg-blue-600 text-white">
+              <th class="text-left py-2 px-2.5 rounded-tl-lg">Descripción del Servicio / Unidad</th>
+              <th class="text-center py-2 px-2">Und.</th>
+              <th class="text-right py-2 px-2">Cant.</th>
+              <th class="text-right py-2 px-2">P. Unit (S/)</th>
+              <th class="text-right py-2 px-2.5 rounded-tr-lg">Total (S/)</th>
+            </tr>
+          </thead>
+          <tbody id="outTableBody" class="divide-y divide-slate-200 border-x border-b border-slate-200"></tbody>
+        </table>
+      </div>
+
+      <!-- Totales -->
+      <div class="flex justify-end">
+        <div class="w-64 bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1 text-[11px]">
+          <div class="flex justify-between"><span class="text-slate-600">Subtotal Base:</span><span id="outSub" class="font-semibold">S/ 0.00</span></div>
+          <div id="rowRecargo" class="flex justify-between hidden"><span class="text-slate-600">Depuración CAD/Excel:</span><span id="outRecargo" class="font-semibold">S/ 0.00</span></div>
+          <div id="rowDesc" class="flex justify-between hidden"><span class="text-emerald-700">Descuento:</span><span id="outDesc" class="font-semibold text-emerald-700">- S/ 0.00</span></div>
+          <div class="flex justify-between"><span id="outIgvLabel" class="text-slate-600">IGV (0% - R.H.):</span><span id="outIgv" class="font-semibold">S/ 0.00</span></div>
+          <div class="flex justify-between pt-1.5 border-t border-slate-300 text-sm font-extrabold text-blue-700">
+            <span>TOTAL:</span><span id="outTotal">S/ 0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alcance y Condiciones Comerciales -->
+      <div class="grid sm:grid-cols-2 gap-3 text-[11px]">
+        <div class="border border-slate-200 rounded-xl p-3 space-y-1">
+          <div class="font-extrabold text-slate-900">Alcance Técnico Incluido</div>
+          <ul class="text-slate-600 space-y-0.5 leading-relaxed">
+            <li>• Auditoría previa en QGIS, AutoCAD, Excel/Python (UTM WGS84).</li>
+            <li>• Graficación topológica y atributos en GE Smallworld Electric Office.</li>
+            <li>• Levantamiento de observaciones: <strong id="outRondas" class="text-slate-800"></strong>.</li>
+          </ul>
+        </div>
+        <div class="border border-slate-200 rounded-xl p-3 space-y-1">
+          <div class="font-extrabold text-slate-900">Condiciones Comerciales</div>
+          <ul class="text-slate-600 space-y-0.5 leading-relaxed">
+            <li>• <strong>Plazo de entrega:</strong> <span id="outPlazo"></span>.</li>
+            <li>• <strong>Forma de pago:</strong> <span id="outPago"></span>.</li>
+            <li>• <strong>Validez de oferta:</strong> <span id="outValidez"></span>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="text-[10px] text-slate-500 border-t border-slate-200 pt-2.5 leading-relaxed">
+        <strong>Nota de información fuente:</strong> Los plazos rigen desde la entrega de planos <em>As-Built</em> georreferenciados en UTM WGS84 y tablas de inventario completas. Modificaciones de campo posteriores a la carga se cotizan como adicional. Portafolio técnico disponible en web y respaldo comprobado en +2,100 localidades (ENOSA, ENSA, Electrocentro).
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://proskulsagclvnmzkuyx.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InByb3NrdWxzYWdjbHZubXprdXl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1NzM4ODQsImV4cCI6MjExMTE0OTg4NH0.t4NAaBe8WFOh5LiTDSaiNOX75BtvyJwD_6Dns1h6tBE';
+
+    let items = [];
+    let lastTotals = { subtotal: 0, total: 0 };
+
+    function showBanner(msg, type = 'ok') {
+      const el = document.getElementById('saveBanner');
+      el.textContent = msg;
+      el.className = type === 'err'
+        ? 'rounded-xl px-3 py-2 text-xs font-bold border bg-rose-50 border-rose-200 text-rose-800'
+        : 'rounded-xl px-3 py-2 text-xs font-bold border bg-emerald-50 border-emerald-200 text-emerald-800';
+      setTimeout(() => el.classList.add('hidden'), 4000);
+    }
+
+    async function loadTariffFromDB() {
+      const dbStatus = document.getElementById('dbStatus');
+      dbStatus.textContent = 'Sincronizando...';
+      const prevQty = {};
+      items.forEach(it => { prevQty[it.cat + '|' + it.name] = it.qty; });
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/tarifario_gis?select=*&activo=eq.true&order=orden.asc,id.asc`, {
+          headers: { 'apikey': SUPABASE_ANON_KEY }
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const rows = await res.json();
+        items = rows.map(r => {
+          const k = r.categoria + '|' + r.componente;
+          return {
+            id: r.id,
+            cat: r.categoria,
+            name: r.componente,
+            unit: r.unidad || 'Und.',
+            qty: prevQty[k] !== undefined ? prevQty[k] : 0,
+            price: parseFloat(r.precio_unitario || 0)
+          };
+        });
+        dbStatus.textContent = `Tarifario sincronizado (${items.length} ítems)`;
+        renderEditorItems();
+        renderQuote();
+      } catch (err) {
+        dbStatus.textContent = 'Error de conexión';
+        showBanner('No se pudo leer el tarifario de Supabase: ' + err.message, 'err');
+      }
+    }
+
+    function clearQuantities() {
+      items.forEach(it => { it.qty = 0; });
+      renderEditorItems();
+      renderQuote();
+    }
+
+    function renderEditorItems() {
+      const box = document.getElementById('itemsContainer');
+      box.innerHTML = '';
+      let lastCat = '';
+      items.forEach((it, idx) => {
+        if (it.cat !== lastCat) {
+          lastCat = it.cat;
+          const hdr = document.createElement('div');
+          hdr.className = 'text-[10px] font-extrabold tracking-wider text-blue-700 bg-blue-50 border border-blue-100 rounded-md px-2 py-1 mt-2 first:mt-0';
+          hdr.textContent = it.cat;
+          box.appendChild(hdr);
+        }
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-12 gap-1.5 items-center bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5';
+        row.innerHTML = `
+          <div class="col-span-6 truncate font-medium text-slate-800">${it.name}</div>
+          <input type="number" min="0" value="${it.qty}" data-idx="${idx}" class="col-span-3 px-1.5 py-1 rounded border border-slate-300 bg-white text-right font-semibold" />
+          <input type="text" readonly value="${it.price.toFixed(2)}" title="Tarifa en vivo desde Supabase" class="col-span-3 px-1.5 py-1 rounded border border-slate-200 bg-slate-100 text-slate-600 text-right cursor-not-allowed" />
+        `;
+        box.appendChild(row);
+      });
+      box.querySelectorAll('input[type="number"]').forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const i = parseInt(e.target.dataset.idx, 10);
+          items[i].qty = parseFloat(e.target.value || '0');
+          renderQuote();
+        });
+      });
+    }
+
+    function fmt(n) {
+      return 'S/ ' + n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function renderQuote() {
+      const today = new Date();
+      document.getElementById('outFecha').textContent = 'Fecha: ' + today.toLocaleDateString('es-PE');
+      document.getElementById('outNum').textContent = 'N° ' + document.getElementById('inNum').value;
+      document.getElementById('outCliente').textContent = document.getElementById('inCliente').value;
+      document.getElementById('outRuc').textContent = document.getElementById('inRuc').value;
+      document.getElementById('outAtencion').textContent = document.getElementById('inAtencion').value;
+      document.getElementById('outConc').textContent = document.getElementById('inConc').value;
+      document.getElementById('outObra').textContent = document.getElementById('inObra').value;
+      document.getElementById('outPlazo').textContent = document.getElementById('inPlazo').value;
+      document.getElementById('outRondas').textContent = document.getElementById('inRondas').value;
+      document.getElementById('outPago').textContent = document.getElementById('inPago').value;
+      document.getElementById('outValidez').textContent = document.getElementById('inValidez').value;
+
+      const modo = document.getElementById('inModo').value;
+      document.getElementById('globalBox').classList.toggle('hidden', modo !== 'global');
+      document.getElementById('unitEditor').classList.toggle('hidden', modo === 'global');
+
+      const tbody = document.getElementById('outTableBody');
+      tbody.innerHTML = '';
+      let subtotal = 0;
+
+      if (modo === 'global') {
+        subtotal = parseFloat(document.getElementById('inGlobal').value || '0');
+        tbody.innerHTML = `
+          <tr>
+            <td class="py-2.5 px-2.5 font-semibold text-slate-900">Servicio integral de graficación y actualización GIS en GE Smallworld Electric Office (LP, RP y RS) según expediente As-Built</td>
+            <td class="py-2.5 px-2 text-center">GLB</td>
+            <td class="py-2.5 px-2 text-right">1.00</td>
+            <td class="py-2.5 px-2 text-right">${fmt(subtotal)}</td>
+            <td class="py-2.5 px-2.5 text-right font-bold">${fmt(subtotal)}</td>
+          </tr>
+        `;
+      } else {
+        let lastCat = '';
+        let hasRows = false;
+        items.forEach(it => {
+          if (it.qty <= 0) return;
+          hasRows = true;
+          if (it.cat !== lastCat) {
+            lastCat = it.cat;
+            tbody.innerHTML += `<tr class="bg-slate-100"><td colspan="5" class="py-1 px-2.5 font-extrabold text-[10px] text-blue-800 tracking-wider">${it.cat}</td></tr>`;
+          }
+          const lineTotal = it.qty * it.price;
+          subtotal += lineTotal;
+          tbody.innerHTML += `
+            <tr>
+              <td class="py-1 px-2.5 text-slate-800">${it.name}</td>
+              <td class="py-1 px-2 text-center text-slate-500">${it.unit}</td>
+              <td class="py-1 px-2 text-right">${it.qty}</td>
+              <td class="py-1 px-2 text-right">${it.price.toFixed(2)}</td>
+              <td class="py-1 px-2.5 text-right font-semibold">${lineTotal.toFixed(2)}</td>
+            </tr>
+          `;
+        });
+        if (!hasRows) {
+          tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-slate-400">Ingresa las cantidades en "3. Metrados de Obra" para calcular la cotización.</td></tr>`;
+        }
+      }
+
+      const recPct = parseFloat(document.getElementById('inRecargo').value || '0');
+      const descPct = parseFloat(document.getElementById('inDesc').value || '0');
+      const igvPct = parseFloat(document.getElementById('inIgv').value || '0');
+
+      const recargo = subtotal * (recPct / 100);
+      const desc = (subtotal + recargo) * (descPct / 100);
+      const baseImponible = subtotal + recargo - desc;
+      const igv = baseImponible * (igvPct / 100);
+      const total = baseImponible + igv;
+
+      lastTotals = { subtotal, total };
+
+      document.getElementById('outSub').textContent = fmt(subtotal);
+      document.getElementById('rowRecargo').classList.toggle('hidden', recargo <= 0);
+      document.getElementById('outRecargo').textContent = fmt(recargo);
+      document.getElementById('rowDesc').classList.toggle('hidden', desc <= 0);
+      document.getElementById('outDesc').textContent = '- ' + fmt(desc);
+      document.getElementById('outIgvLabel').textContent = igvPct === 0 ? 'IGV (0% - R.H.):' : 'IGV (18%):';
+      document.getElementById('outIgv').textContent = fmt(igv);
+      document.getElementById('outTotal').textContent = fmt(total);
+    }
+
+    async function saveQuoteToDB() {
+      const payload = {
+        numero: document.getElementById('inNum').value,
+        cliente_empresa: document.getElementById('inCliente').value,
+        ruc: document.getElementById('inRuc').value,
+        atencion: document.getElementById('inAtencion').value,
+        concesionaria: document.getElementById('inConc').value,
+        obra: document.getElementById('inObra').value,
+        modalidad: document.getElementById('inModo').value,
+        recargo_pct: parseFloat(document.getElementById('inRecargo').value || '0'),
+        descuento_pct: parseFloat(document.getElementById('inDesc').value || '0'),
+        igv_pct: parseFloat(document.getElementById('inIgv').value || '0'),
+        subtotal: Number(lastTotals.subtotal.toFixed(2)),
+        total: Number(lastTotals.total.toFixed(2)),
+        plazo: document.getElementById('inPlazo').value,
+        rondas: document.getElementById('inRondas').value,
+        forma_pago: document.getElementById('inPago').value,
+        detalle_json: items.filter(i => i.qty > 0),
+        estado: 'enviada'
+      };
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/cotizaciones_gis`, {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Content-Type': 'application/json',
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        showBanner(`✓ Cotización ${payload.numero} guardada en Supabase (S/ ${payload.total.toFixed(2)}).`);
+      } catch (err) {
+        showBanner('Error al guardar cotización: ' + err.message, 'err');
+      }
+    }
+
+    document.querySelectorAll('input, select, textarea').forEach(el => {
+      el.addEventListener('input', renderQuote);
+      el.addEventListener('change', renderQuote);
+    });
+
+    loadTariffFromDB();
+  </script>
+</body>
+</html>
