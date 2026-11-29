@@ -32,9 +32,11 @@ Posicionar comercialmente a **Ormacheas Ingenieros — Soluciones GIS** (sede en
   * `web/tarifario.html` — **Control Tarifario Operativo (Admin):**
     * Lee y actualiza en vivo la tabla `tarifario_gis` de Supabase.
     * Requiere inicio de sesión con usuario administrador de **Supabase Auth** para editar precios unitarios por **Red Secundaria (RS)**, **Red Primaria (RP)** y **Línea Primaria (LP)**, agregar componentes o desactivarlos.
-  * `web/cotizador.html` — **Cotizador Ejecutivo A4 (PDF + BD):**
+  * `web/cotizador.html` — **Cotizador Ejecutivo A4 (PDF + BD + Historial Admin):**
+    * Protegido íntegramente por inicio de sesión administrador (**Supabase Auth**) para mantener tarifas e historial ocultos al cliente.
     * Sincroniza tarifas en vivo desde `tarifario_gis`.
     * Permite ingresar metrados por **RS, RP y LP** (o modalidad Global), aplicar R.H. (`0%`) o Factura (`18% IGV`), recargo por depuración CAD/Excel, y guardar la cotización en `cotizaciones_gis`.
+    * Incluye pestaña **Historial BD** para listar, filtrar, cambiar estado (`borrador / enviada / aprobada / rechazada`), ver monto referencial de solicitudes web y **Reabrir** cotizaciones en el editor.
     * Botón **Imprimir / Guardar PDF Ejecutivo** con estilos `@media print`.
   * `web/crm.html` — **Motor de Prospección B2B & CRM:**
     * Conectado a la tabla privada `prospectos_seace` (requiere login admin).
@@ -57,24 +59,25 @@ Posicionar comercialmente a **Ormacheas Ingenieros — Soluciones GIS** (sede en
 - [x] **Paso 2:** Creación del **Tarifario Operativo** (`web/tarifario.html`) y **Cotizador Ejecutivo PDF** (`web/cotizador.html`) separados y sincronizados.
 - [x] **Base de Datos:** Creación de esquema PostgreSQL en **Supabase**, carga inicial de precios y conexión en vivo mediante REST API y Supabase Auth.
 - [x] **Paso 3 (Herramienta):** Creación del **CRM de Prospección** (`web/crm.html`) conectado a Supabase con guiones de contacto.
-- [x] **Infraestructura:** Configuración de `vercel.json` y publicación del código en GitHub (`ormacheas-gis`).
+- [x] **Infraestructura:** Configuración de `vercel.json` y publicación del código en GitHub (`ormacheas-gis` → `https://ormacheas-gis.vercel.app/`).
+- [x] **Prioridad 1 (Guiones y Carrusel):** URL pública `https://ormacheas-gis.vercel.app/` integrada en `web/crm.html` y `web/cotizador.html`; corrección de etiquetas de cierre en el carrusel principal de `web/index.html`.
+- [x] **Prioridad 2 (Cotizador Público + Historial Admin):**
+  * `web/index.html`: Selector de redes (`LP`, `RP`, `RS`) con desglose exacto de metrados y guardado automático en `cotizaciones_gis` (estado `borrador`) antes de abrir WhatsApp.
+  * `web/cotizador.html`: Acceso administrativo completo con **Supabase Auth**, pestaña **Historial BD** (filtros, estado, monto referencial de leads web y botón **Reabrir**).
 
 ---
 
 ## 4. Pasos Pendientes (Para Continuar en el IDE Antigravity)
 
 ### Prioridad 1 — Verificación en Producción (Vercel)
-1. Confirmar que el despliegue en **Vercel** esté activo y probar las 4 rutas públicas/admin:
-   * `/` (Portafolio)
+1. Confirmar las rutas actualizadas en **Vercel** (`https://ormacheas-gis.vercel.app/`):
+   * `/` (Carrusel + cotizador con selector `LP / RP / RS` y guardado en `cotizaciones_gis`)
    * `/tarifario.html` (Login admin + edición y guardado real en Supabase)
-   * `/cotizador.html` (Sincronización desde Supabase + guardado en `cotizaciones_gis` + impresión PDF)
+   * `/cotizador.html` (Login admin obligatorio + editor A4 + **Historial BD**)
    * `/crm.html` (Login admin + registro de prospectos en `prospectos_seace`)
-2. **Actualizar guiones con la URL real:** En `web/crm.html` (y opcionalmente en `web/cotizador.html`), incluir el enlace público real de Vercel dentro de los mensajes de WhatsApp y Correo para que los clientes puedan visitar el portafolio con 1 clic.
 
 ### Prioridad 2 — Mejoras Funcionales Recomendadas en `web/`
-1. **Panel de Historial de Cotizaciones:** Crear una vista (o pestaña en `web/cotizador.html`) protegida por login admin para listar, filtrar y reabrir cotizaciones ya guardadas en `cotizaciones_gis` (y cambiar su estado: *enviada / aprobada / rechazada*).
-2. **Logos de Contratistas y Claro:** Cuando se tengan los logos PNG/WebP de *PACOSA, Consorcio GUVI, Megacables, Servicios Técnicos Zorritos y Claro*, integrarlos en `web/index.html` dentro de la sección *Nuestros Clientes*.
-3. **Cotizador Público en `index.html` (Opcional):** Permitir que la solicitud rápida del formulario en `web/index.html` también se guarde automáticamente en `cotizaciones_gis` antes de abrir WhatsApp, para no perder ningún lead.
+1. **Logos de Contratistas y Claro:** Cuando se tengan los logos PNG/WebP de *PACOSA, Consorcio GUVI, Megacables, Servicios Técnicos Zorritos y Claro*, integrarlos en `web/index.html` dentro de la sección *Nuestros Clientes*.
 
 ### Prioridad 3 — Ejecución Comercial (Conseguir Primeros Clientes)
 1. **Prospección semanal en INFOBRAS + SEACE + DGER:**

@@ -78,6 +78,7 @@
               <div class="text-xs sm:text-sm font-bold text-slate-900">Modelamiento georreferenciado de redes eléctricas MT/BT en GE Smallworld</div>
             </div>
           </div>
+        </div>
 
         <!-- Slide 2 -->
         <div class="carousel-slide absolute inset-0 transition-opacity duration-700 opacity-0 pointer-events-none">
@@ -89,6 +90,7 @@
               <div class="text-xs sm:text-sm font-bold text-slate-900">Georreferenciación al milímetro con QGIS, AutoCAD, Python y Google Earth</div>
             </div>
           </div>
+        </div>
 
         <!-- Slide 3 -->
         <div class="carousel-slide absolute inset-0 transition-opacity duration-700 opacity-0 pointer-events-none">
@@ -100,6 +102,7 @@
               <div class="text-xs sm:text-sm font-bold text-slate-900">Llevamos precisión GIS hasta los pueblos más remotos para que cada obra ilumine vidas</div>
             </div>
           </div>
+        </div>
 
         <!-- Slide 4 -->
         <div class="carousel-slide absolute inset-0 transition-opacity duration-700 opacity-0 pointer-events-none">
@@ -582,21 +585,49 @@
               <option value="Presencial (Piura / Norte / Según obra)">Presencial (Piura / Norte / Según obra)</option>
             </select>
           </label>
+        </div>
 
-          <label class="space-y-1.5 block">
-            <span class="font-bold text-slate-700">Postes / Estructuras aprox.</span>
-            <input id="postes" type="number" min="1" value="150" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-slate-900 focus:outline-none focus:border-blue-500" />
-          </label>
+        <!-- Paso 1: Selección de Niveles de Red (LP / RP / RS) -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-100">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-800">1. Selecciona qué redes incluye tu proyecto:</span>
+            <span class="text-[11px] text-slate-500">Puedes marcar una, dos o las tres redes</span>
+          </div>
+          <div class="grid sm:grid-cols-3 gap-3 text-xs">
+            <label class="flex items-center gap-3 p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 cursor-pointer hover:border-blue-400 transition-all has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
+              <input id="chkLP" type="checkbox" onchange="toggleNetworkSections()" class="w-4 h-4 accent-blue-600 rounded" />
+              <div>
+                <div class="font-extrabold text-slate-900">Línea Primaria (LP)</div>
+                <div class="text-[11px] text-slate-500">Postes, vanos, retenidas, PAT</div>
+              </div>
+            </label>
+            <label class="flex items-center gap-3 p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 cursor-pointer hover:border-blue-400 transition-all has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
+              <input id="chkRP" type="checkbox" onchange="toggleNetworkSections()" class="w-4 h-4 accent-blue-600 rounded" />
+              <div>
+                <div class="font-extrabold text-slate-900">Red Primaria (RP)</div>
+                <div class="text-[11px] text-slate-500">Postes, vanos, SED, seccionamiento...</div>
+              </div>
+            </label>
+            <label class="flex items-center gap-3 p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 cursor-pointer hover:border-blue-400 transition-all has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
+              <input id="chkRS" type="checkbox" checked onchange="toggleNetworkSections()" class="w-4 h-4 accent-blue-600 rounded" />
+              <div>
+                <div class="font-extrabold text-slate-900">Red Secundaria (RS)</div>
+                <div class="text-[11px] text-slate-500">Postes, vanos, luminarias, retenidas, PAT</div>
+              </div>
+            </label>
+          </div>
+        </div>
 
-          <label class="space-y-1.5 block">
-            <span class="font-bold text-slate-700">Vanos / Tramos aprox.</span>
-            <input id="vanos" type="number" min="1" value="160" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-slate-900 focus:outline-none focus:border-blue-500" />
-          </label>
-
-          <label class="space-y-1.5 block">
-            <span class="font-bold text-slate-700">Subestaciones (SED)</span>
-            <input id="sed" type="number" min="0" value="4" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-slate-900 focus:outline-none focus:border-blue-500" />
-          </label>
+        <!-- Paso 2: Desglose Exacto de Metrados por Red -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-800">2. Desglosa el metrado por cada red seleccionada:</span>
+            <span id="metradoResumen" class="text-[11px] font-semibold text-blue-700"></span>
+          </div>
+          <div id="networkInputsContainer" class="grid md:grid-cols-3 gap-4 text-xs"></div>
+          <div id="noNetworkWarn" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs font-semibold text-amber-800">
+            Selecciona al menos una red (LP, RP o RS) para ingresar el metrado de tu obra.
+          </div>
         </div>
 
         <div class="rounded-2xl bg-blue-50 border border-blue-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -654,26 +685,170 @@
       document.getElementById('imgModal').classList.add('hidden');
     }
 
-    function updateEstimate() {
-      const postes = parseInt(document.getElementById('postes').value || '0', 10);
-      const dias = Math.max(3, Math.ceil(postes / 50));
-      document.getElementById('plazoEstimado').textContent = `${dias} a ${dias + 2} días hábiles aprox. (sujeto a revisión de planos As-Built)`;
+    const SUPABASE_URL = 'https://proskulsagclvnmzkuyx.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InByb3NrdWxzYWdjbHZubXprdXl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1NzM4ODQsImV4cCI6MjExMTE0OTg4NH0.t4NAaBe8WFOh5LiTDSaiNOX75BtvyJwD_6Dns1h6tBE';
+
+    const NETWORK_DEFS = [
+      {
+        key: 'LP',
+        chkId: 'chkLP',
+        title: 'Línea Primaria (LP)',
+        cat: 'LÍNEA PRIMARIA (LP)',
+        badgeClass: 'text-indigo-700 bg-indigo-50 border-indigo-200',
+        items: ['Poste', 'Vano', 'Retenida', 'PAT']
+      },
+      {
+        key: 'RP',
+        chkId: 'chkRP',
+        title: 'Red Primaria (RP)',
+        cat: 'RED PRIMARIA (RP)',
+        badgeClass: 'text-cyan-700 bg-cyan-50 border-cyan-200',
+        items: ['Poste', 'Vano', 'Seccionamiento', 'SED (Subestación)', 'Circuito', 'Retenida', 'PAT']
+      },
+      {
+        key: 'RS',
+        chkId: 'chkRS',
+        title: 'Red Secundaria (RS)',
+        cat: 'RED SECUNDARIA (RS)',
+        badgeClass: 'text-blue-700 bg-blue-50 border-blue-200',
+        items: ['Poste', 'Vano', 'Luminaria', 'Retenida', 'PAT']
+      }
+    ];
+
+    const metradosState = {};
+    NETWORK_DEFS.forEach(net => {
+      net.items.forEach(name => {
+        metradosState[net.key + '|' + name] = 0;
+      });
+    });
+
+    function toggleNetworkSections() {
+      const container = document.getElementById('networkInputsContainer');
+      const warn = document.getElementById('noNetworkWarn');
+      const activeNets = NETWORK_DEFS.filter(n => document.getElementById(n.chkId).checked);
+
+      warn.classList.toggle('hidden', activeNets.length > 0);
+      container.className = activeNets.length === 1
+        ? 'grid grid-cols-1 max-w-md gap-4 text-xs'
+        : activeNets.length === 2
+          ? 'grid md:grid-cols-2 gap-4 text-xs'
+          : 'grid md:grid-cols-3 gap-4 text-xs';
+
+      container.innerHTML = activeNets.map(net => `
+        <div class="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-2.5">
+          <div class="inline-block px-2.5 py-1 rounded-lg border text-[11px] font-extrabold ${net.badgeClass}">
+            ${net.title}
+          </div>
+          <div class="space-y-2">
+            ${net.items.map(name => {
+              const stateKey = net.key + '|' + name;
+              const val = metradosState[stateKey] || 0;
+              return `
+                <label class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5">
+                  <span class="font-semibold text-slate-700">${name}</span>
+                  <input type="number" min="0" value="${val}"
+                    data-key="${stateKey}"
+                    oninput="onMetradoInput(this)"
+                    class="w-24 px-2 py-1 rounded-lg border border-slate-300 bg-slate-50 text-right font-bold text-slate-900 focus:outline-none focus:border-blue-500" />
+                </label>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      updateEstimate();
     }
 
-    function abrirWhatsApp() {
-      const concesionaria = document.getElementById('concesionaria').value;
-      const empresa = document.getElementById('empresa').value || 'No especificada';
-      const modalidad = document.getElementById('modalidad').value;
-      const postes = document.getElementById('postes').value;
-      const vanos = document.getElementById('vanos').value;
-      const sed = document.getElementById('sed').value;
+    function onMetradoInput(inp) {
+      const val = Math.max(0, parseInt(inp.value || '0', 10) || 0);
+      metradosState[inp.dataset.key] = val;
+      updateEstimate();
+    }
 
-      const mensaje = `Hola Ing. Ormachea, necesito cotizar un servicio de graficación GIS en Smallworld:%0A• Concesionaria: ${concesionaria}%0A• Empresa: ${empresa}%0A• Modalidad: ${modalidad}%0A• Postes aprox.: ${postes}%0A• Vanos aprox.: ${vanos}%0A• Subestaciones (SED): ${sed}`;
+    function getSelectedBreakdown() {
+      const activeNets = NETWORK_DEFS.filter(n => document.getElementById(n.chkId).checked);
+      let totalPostes = 0;
+      let totalUnidades = 0;
+      const detalle = [];
+      const linesWA = [];
+
+      activeNets.forEach(net => {
+        const netLines = [];
+        net.items.forEach(name => {
+          const qty = metradosState[net.key + '|' + name] || 0;
+          if (qty > 0) {
+            totalUnidades += qty;
+            if (name === 'Poste') totalPostes += qty;
+            detalle.push({ cat: net.cat, name, unit: 'Und.', qty });
+            netLines.push(`  - ${name}: ${qty}`);
+          }
+        });
+        linesWA.push(`*${net.title}:*` + (netLines.length ? `%0A${netLines.join('%0A')}` : ' (por definir en planos)'));
+      });
+
+      return { activeNets, totalPostes, totalUnidades, detalle, linesWA };
+    }
+
+    function updateEstimate() {
+      const { activeNets, totalPostes, totalUnidades } = getSelectedBreakdown();
+      const resumenEl = document.getElementById('metradoResumen');
+      const plazoEl = document.getElementById('plazoEstimado');
+
+      if (!activeNets.length) {
+        resumenEl.textContent = '';
+        plazoEl.textContent = 'Selecciona al menos una red (LP, RP o RS) para estimar el plazo.';
+        return;
+      }
+
+      resumenEl.textContent = `${totalPostes} postes · ${totalUnidades} unidades totales`;
+      const baseUnits = totalPostes > 0 ? totalPostes : Math.ceil(totalUnidades / 3);
+      const dias = Math.max(3, Math.ceil(baseUnits / 50));
+      plazoEl.textContent = `${dias} a ${dias + 2} días hábiles aprox. (${totalUnidades} und. totales, sujeto a revisión de planos As-Built)`;
+    }
+
+    async function abrirWhatsApp() {
+      const concesionaria = document.getElementById('concesionaria').value;
+      const empresa = document.getElementById('empresa').value.trim() || 'No especificada';
+      const modalidad = document.getElementById('modalidad').value;
+      const { activeNets, detalle, linesWA } = getSelectedBreakdown();
+
+      if (!activeNets.length) {
+        alert('Por favor selecciona al menos una red (LP, RP o RS) antes de enviar tu solicitud.');
+        return;
+      }
+
+      const redesTxt = activeNets.map(n => n.key).join(' + ');
+      const desgloseTxt = linesWA.join('%0A');
+      const mensaje = `Hola Ing. Ormachea, necesito cotizar un servicio de graficación GIS en Smallworld:%0A• Concesionaria: ${encodeURIComponent(concesionaria)}%0A• Empresa: ${encodeURIComponent(empresa)}%0A• Modalidad: ${encodeURIComponent(modalidad)}%0A• Redes incluidas: ${encodeURIComponent(redesTxt)}%0A%0A*Desglose de metrados:*%0A${desgloseTxt}`;
+
+      // Guardar solicitud en Supabase (no bloquea la apertura de WhatsApp)
+      try {
+        const now = new Date();
+        const num = `WEB-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+        fetch(`${SUPABASE_URL}/rest/v1/cotizaciones_gis`, {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Content-Type': 'application/json',
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify({
+            numero: num,
+            cliente_empresa: empresa,
+            concesionaria,
+            obra: `Solicitud Web (${redesTxt}) - ${modalidad}`,
+            modalidad: 'unitario',
+            detalle_json: detalle,
+            estado: 'borrador'
+          })
+        }).catch(() => {});
+      } catch (_) {}
+
       window.open(`https://wa.me/51968111592?text=${mensaje}`, '_blank');
     }
 
-    document.getElementById('postes').addEventListener('input', updateEstimate);
-    updateEstimate();
+    toggleNetworkSections();
 
     // Pasarela Carousel
     let currentSlide = 0;

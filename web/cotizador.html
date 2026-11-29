@@ -22,28 +22,118 @@
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased m-0 p-0">
 
-  <!-- Barra superior de herramientas (solo pantalla) -->
-  <div class="no-print sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
+  <!-- Pantalla de Acceso Administrativo (visible solo sin sesión) -->
+  <div id="authGate" class="no-print min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-lg p-7 space-y-5">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0">GIS</div>
+        <div>
+          <h1 class="font-extrabold text-base text-slate-900">Acceso Administrativo — Cotizador</h1>
+          <p class="text-xs text-slate-500">Ormacheas Ingenieros · Uso interno exclusivo</p>
+        </div>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <label class="block space-y-1">
+          <span class="font-bold text-slate-700">Correo Administrador</span>
+          <input id="adminEmail" type="email" placeholder="correo@ejemplo.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:outline-none focus:border-blue-500" />
+        </label>
+        <label class="block space-y-1">
+          <span class="font-bold text-slate-700">Contraseña</span>
+          <input id="adminPass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter') adminSignIn()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:outline-none focus:border-blue-500" />
+        </label>
+        <div id="adminLoginError" class="hidden text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
+        <button onclick="adminSignIn()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-sm transition-colors">
+          Iniciar Sesión Admin
+        </button>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+        <span>Protegido con Supabase Auth</span>
+        <a href="./index.html" class="font-semibold text-blue-600 hover:underline">← Ir a la web pública</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barra superior de herramientas (solo pantalla y autenticado) -->
+  <div id="appTopBar" class="no-print hidden sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
     <div class="max-w-6xl mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2.5">
         <div class="w-8 h-8 rounded-lg bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center">GIS</div>
         <div>
-          <div class="font-bold text-sm text-slate-900">Cotizador Ejecutivo — Ormacheas Ingenieros</div>
-          <div class="text-[11px] text-slate-500">Tarifario en vivo desde Supabase · <span id="dbStatus" class="font-semibold text-blue-600">Cargando...</span></div>
+          <div class="font-bold text-sm text-slate-900">Cotizador Ejecutivo — Admin</div>
+          <div class="text-[11px] text-slate-500">
+            <span id="dbStatus" class="font-semibold text-blue-600">Cargando...</span> ·
+            <span id="adminEmailLabel" class="text-slate-600"></span>
+          </div>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button onclick="saveQuoteToDB()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+        <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-bold">
+          <button id="tabEditor" onclick="switchView('editor')" class="px-3 py-1.5 rounded-md bg-white text-blue-700 shadow-sm">
+            Cotizador
+          </button>
+          <button id="tabHistory" onclick="switchView('history')" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900">
+            Historial BD
+          </button>
+        </div>
+        <a href="./tarifario.html" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold">Tarifario</a>
+        <a href="./crm.html" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold">CRM</a>
+        <button id="btnSaveQuote" onclick="saveQuoteToDB()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
           Guardar Cotización en BD
         </button>
-        <button onclick="window.print()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">
+        <button id="btnPrintQuote" onclick="window.print()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">
           Imprimir / Guardar PDF Ejecutivo
+        </button>
+        <button onclick="adminSignOut()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold">
+          Salir
         </button>
       </div>
     </div>
   </div>
 
-  <div class="max-w-6xl mx-auto px-4 py-6 grid lg:grid-cols-12 gap-6 items-start">
+  <!-- Panel de Historial de Cotizaciones (Admin, no se imprime) -->
+  <section id="historyView" class="no-print hidden max-w-6xl mx-auto px-4 py-6 space-y-5">
+    <div id="histBanner" class="hidden rounded-xl px-4 py-2.5 text-xs font-bold border"></div>
+
+    <!-- Controles y Tabla de Historial -->
+    <div id="histContent" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <input id="histSearch" type="text" oninput="renderHistory()" placeholder="Buscar N°, empresa, RUC, obra o concesionaria..." class="px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 w-72" />
+          <select id="histEstado" onchange="renderHistory()" class="px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 font-semibold">
+            <option value="todos">Todos los estados</option>
+            <option value="borrador">Borrador</option>
+            <option value="enviada">Enviada</option>
+            <option value="aprobada">Aprobada</option>
+            <option value="rechazada">Rechazada</option>
+          </select>
+          <button onclick="loadQuotesHistory()" class="px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">↻ Actualizar</button>
+        </div>
+        <div id="histStats" class="text-xs font-semibold text-slate-600">0 cotizaciones</div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-100 text-slate-600 border-y border-slate-200">
+              <th class="text-left py-2.5 px-3">N° / Fecha</th>
+              <th class="text-left py-2.5 px-3">Cliente / RUC</th>
+              <th class="text-left py-2.5 px-3">Obra / Concesionaria</th>
+              <th class="text-right py-2.5 px-3">Total (S/)</th>
+              <th class="text-center py-2.5 px-3">Estado</th>
+              <th class="text-right py-2.5 px-3">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="historyList" class="divide-y divide-slate-200">
+            <tr><td colspan="6" class="py-8 text-center text-slate-400">Cargando historial...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <div id="editorView" class="hidden max-w-6xl mx-auto px-4 py-6 grid lg:grid-cols-12 gap-6 items-start">
 
     <!-- Panel de Edición (no se imprime) -->
     <aside class="no-print lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
@@ -237,7 +327,7 @@
       </div>
 
       <div class="text-[10px] text-slate-500 border-t border-slate-200 pt-2.5 leading-relaxed">
-        <strong>Nota de información fuente:</strong> Los plazos rigen desde la entrega de planos <em>As-Built</em> georreferenciados en UTM WGS84 y tablas de inventario completas. Modificaciones de campo posteriores a la carga se cotizan como adicional. Portafolio técnico disponible en web y respaldo comprobado en +2,100 localidades (ENOSA, ENSA, Electrocentro).
+        <strong>Nota de información fuente:</strong> Los plazos rigen desde la entrega de planos <em>As-Built</em> georreferenciados en UTM WGS84 y tablas de inventario completas. Modificaciones de campo posteriores a la carga se cotizan como adicional. Portafolio técnico disponible en <a href="https://ormacheas-gis.vercel.app/" target="_blank" class="text-blue-700 underline">ormacheas-gis.vercel.app</a> y respaldo comprobado en +2,100 localidades (ENOSA, ENSA, Electrocentro).
       </div>
     </main>
   </div>
@@ -248,6 +338,38 @@
 
     let items = [];
     let lastTotals = { subtotal: 0, total: 0 };
+    let accessToken = null;
+    let quotesHistory = [];
+
+    function escHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function switchView(view) {
+      const isHist = view === 'history';
+      document.getElementById('historyView').classList.toggle('hidden', !isHist);
+      document.getElementById('editorView').classList.toggle('hidden', isHist);
+      document.getElementById('btnSaveQuote').classList.toggle('hidden', isHist);
+      document.getElementById('btnPrintQuote').classList.toggle('hidden', isHist);
+
+      document.getElementById('tabEditor').className = isHist
+        ? 'px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900'
+        : 'px-3 py-1.5 rounded-md bg-white text-blue-700 shadow-sm';
+      document.getElementById('tabHistory').className = isHist
+        ? 'px-3 py-1.5 rounded-md bg-white text-blue-700 shadow-sm'
+        : 'px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900';
+    }
+
+    function showHistBanner(msg, type = 'ok') {
+      const el = document.getElementById('histBanner');
+      el.textContent = msg;
+      el.className = type === 'err'
+        ? 'rounded-xl px-4 py-2.5 text-xs font-bold border bg-rose-50 border-rose-200 text-rose-800'
+        : 'rounded-xl px-4 py-2.5 text-xs font-bold border bg-emerald-50 border-emerald-200 text-emerald-800';
+      setTimeout(() => el.classList.add('hidden'), 4000);
+    }
 
     function showBanner(msg, type = 'ok') {
       const el = document.getElementById('saveBanner');
@@ -434,28 +556,255 @@
       };
 
       try {
+        const headers = {
+          'apikey': SUPABASE_ANON_KEY,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        };
+        if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
         const res = await fetch(`${SUPABASE_URL}/rest/v1/cotizaciones_gis`, {
           method: 'POST',
-          headers: {
-            'apikey': SUPABASE_ANON_KEY,
-            'Content-Type': 'application/json',
-            'Prefer': 'return=minimal'
-          },
+          headers,
           body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         showBanner(`✓ Cotización ${payload.numero} guardada en Supabase (S/ ${payload.total.toFixed(2)}).`);
+        if (accessToken) loadQuotesHistory();
       } catch (err) {
         showBanner('Error al guardar cotización: ' + err.message, 'err');
       }
     }
 
-    document.querySelectorAll('input, select, textarea').forEach(el => {
+    document.querySelectorAll('#editorView input, #editorView select, #editorView textarea').forEach(el => {
       el.addEventListener('input', renderQuote);
       el.addEventListener('change', renderQuote);
     });
 
-    loadTariffFromDB();
+    async function adminSignIn() {
+      const email = document.getElementById('adminEmail').value.trim();
+      const password = document.getElementById('adminPass').value;
+      const errEl = document.getElementById('adminLoginError');
+      errEl.classList.add('hidden');
+      if (!email || !password) {
+        errEl.textContent = 'Ingresa correo y contraseña.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+          method: 'POST',
+          headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = 'Error: ' + (data.error_description || data.msg || 'Credenciales inválidas');
+          errEl.classList.remove('hidden');
+          return;
+        }
+        accessToken = data.access_token;
+        document.getElementById('adminEmailLabel').textContent = email;
+        document.getElementById('authGate').classList.add('hidden');
+        document.getElementById('appTopBar').classList.remove('hidden');
+        switchView('editor');
+        await loadTariffFromDB();
+        await loadQuotesHistory();
+      } catch (err) {
+        errEl.textContent = 'Error de conexión: ' + err.message;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function adminSignOut() {
+      accessToken = null;
+      items = [];
+      quotesHistory = [];
+      document.getElementById('adminPass').value = '';
+      document.getElementById('appTopBar').classList.add('hidden');
+      document.getElementById('editorView').classList.add('hidden');
+      document.getElementById('historyView').classList.add('hidden');
+      document.getElementById('authGate').classList.remove('hidden');
+      document.getElementById('historyList').innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">Cargando historial...</td></tr>';
+    }
+
+    async function loadQuotesHistory() {
+      if (!accessToken) return;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/cotizaciones_gis?select=*&order=created_at.desc`, {
+          headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}` }
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        quotesHistory = await res.json();
+        renderHistory();
+      } catch (err) {
+        showHistBanner('No se pudo cargar el historial: ' + err.message, 'err');
+      }
+    }
+
+    function renderHistory() {
+      const q = document.getElementById('histSearch').value.trim().toLowerCase();
+      const est = document.getElementById('histEstado').value;
+      const filtered = quotesHistory.filter(c => {
+        const matchEst = est === 'todos' || c.estado === est;
+        const text = `${c.numero} ${c.cliente_empresa} ${c.ruc || ''} ${c.obra} ${c.concesionaria}`.toLowerCase();
+        return matchEst && (!q || text.includes(q));
+      });
+
+      const sumTotal = filtered.reduce((acc, c) => acc + getEffectiveTotal(c).amount, 0);
+      const aprobadas = filtered.filter(c => c.estado === 'aprobada').length;
+      document.getElementById('histStats').textContent = `${filtered.length} cotizaciones · ${aprobadas} aprobadas · ${fmt(sumTotal)}`;
+
+      const tbody = document.getElementById('historyList');
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">No hay cotizaciones que coincidan con el filtro.</td></tr>';
+        return;
+      }
+
+      const badgeMap = {
+        borrador: 'bg-slate-100 text-slate-700 border-slate-300',
+        enviada: 'bg-blue-50 text-blue-700 border-blue-200',
+        aprobada: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        rechazada: 'bg-rose-50 text-rose-700 border-rose-200'
+      };
+
+      tbody.innerHTML = filtered.map(c => {
+        const fecha = c.created_at ? new Date(c.created_at).toLocaleDateString('es-PE') : '-';
+        const cls = badgeMap[c.estado] || badgeMap.borrador;
+        const totInfo = getEffectiveTotal(c);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 align-top">
+              <div class="font-extrabold text-slate-900">${escHtml(c.numero)}</div>
+              <div class="text-[11px] text-slate-500">${fecha}</div>
+            </td>
+            <td class="py-2.5 px-3 align-top">
+              <div class="font-bold text-slate-800">${escHtml(c.cliente_empresa)}</div>
+              <div class="text-[11px] text-slate-500">RUC: ${escHtml(c.ruc || '-')}</div>
+            </td>
+            <td class="py-2.5 px-3 align-top max-w-xs">
+              <div class="font-medium text-slate-800 line-clamp-2">${escHtml(c.obra)}</div>
+              <div class="text-[11px] text-blue-700 font-semibold">${escHtml(c.concesionaria)} · ${escHtml(c.modalidad)}</div>
+            </td>
+            <td class="py-2.5 px-3 align-top text-right font-extrabold text-slate-900 whitespace-nowrap">
+              ${totInfo.estimated ? `<span class="text-blue-700" title="Calculado con tarifario actual">~ ${fmt(totInfo.amount)}</span><div class="text-[10px] font-semibold text-slate-400">Ref. web</div>` : fmt(totInfo.amount)}
+            </td>
+            <td class="py-2.5 px-3 align-top text-center">
+              <select onchange="updateQuoteStatus(${c.id}, this.value)" class="px-2 py-1 rounded-lg border text-[11px] font-bold ${cls}">
+                <option value="borrador" ${c.estado === 'borrador' ? 'selected' : ''}>Borrador</option>
+                <option value="enviada" ${c.estado === 'enviada' ? 'selected' : ''}>Enviada</option>
+                <option value="aprobada" ${c.estado === 'aprobada' ? 'selected' : ''}>Aprobada</option>
+                <option value="rechazada" ${c.estado === 'rechazada' ? 'selected' : ''}>Rechazada</option>
+              </select>
+            </td>
+            <td class="py-2.5 px-3 align-top text-right whitespace-nowrap space-x-1">
+              <button onclick="reopenQuote(${c.id})" class="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px]">
+                Reabrir
+              </button>
+              <button onclick="deleteQuote(${c.id}, '${escHtml(c.numero)}')" class="px-2 py-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">
+                ✕
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function updateQuoteStatus(id, estado) {
+      if (!accessToken) return;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/cotizaciones_gis?id=eq.${id}`, {
+          method: 'PATCH',
+          headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ estado })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const item = quotesHistory.find(q => q.id === id);
+        if (item) item.estado = estado;
+        renderHistory();
+        showHistBanner(`✓ Estado actualizado a "${estado}".`);
+      } catch (err) {
+        showHistBanner('Error al actualizar estado: ' + err.message, 'err');
+      }
+    }
+
+    async function deleteQuote(id, numero) {
+      if (!accessToken || !confirm(`¿Eliminar la cotización ${numero}?`)) return;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/cotizaciones_gis?id=eq.${id}`, {
+          method: 'DELETE',
+          headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}` }
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        quotesHistory = quotesHistory.filter(q => q.id !== id);
+        renderHistory();
+        showHistBanner(`✓ Cotización ${numero} eliminada.`);
+      } catch (err) {
+        showHistBanner('Error al eliminar: ' + err.message, 'err');
+      }
+    }
+
+    function getEffectiveTotal(c) {
+      const stored = parseFloat(c.total || 0);
+      if (stored > 0) return { amount: stored, estimated: false };
+      const det = Array.isArray(c.detalle_json) ? c.detalle_json : [];
+      if (!det.length || !items.length) return { amount: 0, estimated: false };
+      let calc = 0;
+      det.forEach(d => {
+        const found = items.find(it => it.cat === d.cat && it.name === d.name);
+        if (found) calc += parseFloat(d.qty || 0) * found.price;
+      });
+      return { amount: calc, estimated: calc > 0 };
+    }
+
+    function reopenQuote(id) {
+      const q = quotesHistory.find(c => c.id === id);
+      if (!q) return;
+      document.getElementById('inNum').value = q.numero || '';
+      document.getElementById('inCliente').value = q.cliente_empresa || '';
+      document.getElementById('inRuc').value = q.ruc || '';
+      document.getElementById('inAtencion').value = q.atencion || 'Ing. Residente de Obra';
+      document.getElementById('inObra').value = q.obra || '';
+      document.getElementById('inModo').value = q.modalidad || 'unitario';
+      document.getElementById('inRecargo').value = q.recargo_pct ?? 0;
+      document.getElementById('inDesc').value = q.descuento_pct ?? 0;
+      document.getElementById('inIgv').value = String(parseInt(q.igv_pct ?? 0, 10));
+      document.getElementById('inPlazo').value = q.plazo || '10 días hábiles';
+      document.getElementById('inRondas').value = q.rondas || 'Hasta 2 rondas incluidas';
+      document.getElementById('inPago').value = q.forma_pago || '50% de adelanto al inicio y 50% contra conformidad de carga GIS';
+
+      const concSelect = document.getElementById('inConc');
+      const hasOption = Array.from(concSelect.options).some(o => o.value === q.concesionaria);
+      if (!hasOption && q.concesionaria) {
+        const opt = document.createElement('option');
+        opt.value = q.concesionaria;
+        opt.textContent = q.concesionaria;
+        concSelect.appendChild(opt);
+      }
+      concSelect.value = q.concesionaria || concSelect.options[0].value;
+
+      if (q.modalidad === 'global') {
+        document.getElementById('inGlobal').value = q.subtotal ?? 0;
+      } else {
+        const det = Array.isArray(q.detalle_json) ? q.detalle_json : [];
+        const qtyMap = {};
+        det.forEach(d => {
+          qtyMap[(d.cat || '') + '|' + (d.name || '')] = parseFloat(d.qty || 0);
+        });
+        items.forEach(it => {
+          const k = it.cat + '|' + it.name;
+          it.qty = qtyMap[k] !== undefined ? qtyMap[k] : 0;
+        });
+        renderEditorItems();
+      }
+
+      renderQuote();
+      switchView('editor');
+      showBanner(`✓ Cotización ${q.numero} cargada en el editor.`);
+    }
   </script>
 </body>
 </html>
