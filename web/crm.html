@@ -97,6 +97,8 @@
         </div>
       </section>
 
+      <div id="syncBanner" class="hidden rounded-xl px-4 py-3 text-xs font-bold border"></div>
+
       <!-- Rutina de Caza de Obras (Portales Oficiales) -->
       <section
         class="bg-gradient-to-br from-blue-50 via-white to-sky-50 rounded-2xl border border-blue-200 p-5 space-y-4">
@@ -206,10 +208,11 @@
         <!-- Lista de Prospectos -->
         <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-extrabold text-sm text-slate-900">Cartera de Obras Detectadas</h3>
+            <h3 class="font-extrabold text-sm text-slate-900">Cartera de Obras Detectadas <span id="prospectsCount" class="text-xs font-bold text-blue-600"></span></h3>
             <select id="filterEstado" onchange="renderProspects()"
               class="px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 font-semibold">
               <option value="ALL">Todos los estados</option>
+              <option value="READY_GIS">Listos GIS (≥ 75%)</option>
               <option value="por_contactar">Por contactar</option>
               <option value="contactado">Contactado</option>
               <option value="cotizado">Cotizado</option>
@@ -299,7 +302,7 @@
           `Asunto: Apoyo especializado en Graficación GIS Smallworld – ${o} (${conc})\n\nEstimados ${e},\n\nSomos Ormacheas Ingenieros - Soluciones GIS, especialistas en graficación y supervisión en GE Smallworld Electric Office (LP, RP, RS y SED) con +6 años de experiencia y +2,100 localidades aprobadas en Grupo Distriluz.\n\nSi su proyecto "${o}" se encuentra en etapa de planos As-Built y carga GIS, realizamos auditoría previa en QGIS/AutoCAD/Excel para garantizar cero rebotes en ${conc}.\n\nPortafolio web y casos reales: https://ormacheas-gis.vercel.app/\n\nQuedamos atentos para enviarles una cotización en menos de 24h. Contacto directo: +51 968 111 592.`;
 
         document.getElementById('scriptLI').value =
-          `Hola ${c}, gusto en saludarle. Vi que lideran proyectos en ${e}. En Ormacheas Ingenieros apoyamos a contratistas eléctricas con la graficación GIS en GE Smallworld Electric Office (Distriluz y Claro PNI) para acelerar la recepción y liquidación sin observaciones. Puede ver nuestro portafolio en https://ormacheas-gis.vercel.app/. Si necesitan respaldo técnico en sus cierres de obra, quedo a disposición.`;
+          `Hola ${c}, gusto en saludarle. Vi que lideran proyectos en ${e}. En Ormacheas Ingenieros apoyamos a contratistas eléctricas con la graficación GIS en GE Smallworld Electric Office (Grupo Distriluz y DGER) para acelerar la recepción y liquidación sin observaciones. Puede ver nuestro portafolio en https://ormacheas-gis.vercel.app/. Si necesitan respaldo técnico en sus cierres de obra, quedo a disposición.`;
       }
 
       function copyScript(id, btn) {
@@ -367,7 +370,18 @@
         document.getElementById('prospectsList').innerHTML = '<div class="text-slate-400 text-center py-8">Inicia sesión para cargar tus prospectos.</div>';
       }
 
-      async function syncProspectsNow() {
+      function showSyncBanner(msg, type = 'ok') {
+      const el = document.getElementById('syncBanner');
+      el.textContent = msg;
+      el.className = type === 'err'
+        ? 'rounded-xl px-4 py-3 text-xs font-bold border bg-rose-50 border-rose-200 text-rose-800'
+        : type === 'warn'
+          ? 'rounded-xl px-4 py-3 text-xs font-bold border bg-amber-50 border-amber-200 text-amber-800'
+          : 'rounded-xl px-4 py-3 text-xs font-bold border bg-emerald-50 border-emerald-200 text-emerald-800';
+      setTimeout(() => el.classList.add('hidden'), 7000);
+    }
+
+    async function syncProspectsNow() {
       if (!accessToken) return;
       const btn = document.getElementById('btnSyncProspects');
       const status = document.getElementById('dbStatus');
@@ -381,13 +395,26 @@
           headers: { 'Authorization': `Bearer ${accessToken}` }
         });
         const data = await res.json();
+        if (res.status === 401) {
+          signOut();
+          const errEl = document.getElementById('loginError');
+          errEl.textContent = 'Tu sesión expiró (1 hora). Vuelve a iniciar sesión.';
+          errEl.classList.remove('hidden');
+          return;
+        }
         if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
         await loadProspects();
-        const warnTxt = data.warning ? ` (${data.warning})` : '';
-        status.textContent = `✓ Sincronizado: ${data.inserted} nuevos, ${data.updated} actualizados, ${data.skipped} omitidos${warnTxt}`;
+        const summary = `Sincronización completada: ${data.inserted} nuevos, ${data.updated} actualizados, ${data.skipped} omitidos (de ${data.scanned} evaluados).`;
+        if (data.warning) {
+          status.textContent = `${data.inserted} nuevos · ${data.updated} act. · ${data.skipped} omitidos`;
+          showSyncBanner(`⚠ ${summary} Nota: ${data.warning}`, 'warn');
+        } else {
+          status.textContent = `✓ ${data.inserted} nuevos · ${data.updated} act. · ${data.skipped} omitidos`;
+          showSyncBanner(`✓ ${summary}`, 'ok');
+        }
       } catch (err) {
         status.textContent = 'Error al sincronizar';
-        alert('No se pudo sincronizar automáticamente: ' + err.message);
+        showSyncBanner('Error al sincronizar: ' + err.message, 'err');
       } finally {
         btn.disabled = false;
         btn.textContent = prevTxt;
@@ -442,41 +469,89 @@
         await loadProspects();
       }
 
-      function loadIntoScripts(p) {
+      async function updateAvance(id, val) {
+        const pct = Math.max(0, Math.min(100, parseFloat(val || '0') || 0));
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/prospectos_seace?id=eq.${id}`, {
+          method: 'PATCH',
+          headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ avance_fisico_pct: pct })
+        });
+        if (!res.ok) {
+          showSyncBanner('Error al guardar el % de avance (HTTP ' + res.status + ').', 'err');
+          return;
+        }
+        await loadProspects();
+        showSyncBanner(`✓ Avance actualizado a ${pct}% en Supabase.`);
+      }
+
+      async function deleteProspect(id) {
+        if (!accessToken || !confirm('¿Eliminar este prospecto de tu cartera?')) return;
+        await fetch(`${SUPABASE_URL}/rest/v1/prospectos_seace?id=eq.${id}`, {
+          method: 'DELETE',
+          headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}` }
+        });
+        await loadProspects();
+      }
+
+      let selectedProspectId = null;
+
+      function selectProspect(id, scroll = false) {
+        const p = prospects.find(x => x.id === id);
+        if (!p) return;
+        selectedProspectId = id;
         document.getElementById('gContacto').value = p.contacto_nombre || 'Ingeniero';
-        document.getElementById('gEmpresa').value = p.contratista;
-        document.getElementById('gObra').value = p.nombre_obra;
-        document.getElementById('gConc').value = p.concesionaria;
+        document.getElementById('gEmpresa').value = p.contratista || '[Empresa]';
+        document.getElementById('gObra').value = p.nombre_obra || '[Nombre de la Obra]';
+        document.getElementById('gConc').value = p.concesionaria || 'Distriluz';
         updateScripts();
+        renderProspects();
+        if (scroll) {
+          document.getElementById('scriptWA').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
       }
 
       function renderProspects() {
         const filter = document.getElementById('filterEstado').value;
         const list = document.getElementById('prospectsList');
-        const filtered = filter === 'ALL' ? prospects : prospects.filter(p => p.estado === filter);
+        const filtered = filter === 'ALL'
+          ? prospects
+          : filter === 'READY_GIS'
+            ? prospects.filter(p => Number(p.avance_fisico_pct) >= 75)
+            : prospects.filter(p => p.estado === filter);
+        document.getElementById('prospectsCount').textContent = `(${filtered.length} de ${prospects.length})`;
         if (filtered.length === 0) {
           list.innerHTML = '<div class="text-slate-400 text-center py-8">No hay prospectos registrados aún.</div>';
           return;
         }
         list.innerHTML = filtered.map(p => `
-        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+        <div onclick="selectProspect(${p.id})" class="p-3.5 rounded-xl cursor-pointer transition-all border ${selectedProspectId === p.id ? 'bg-blue-50/70 border-blue-500 ring-1 ring-blue-300' : 'bg-slate-50 border-slate-200 hover:border-blue-300 hover:bg-white'} space-y-2">
           <div class="flex items-start justify-between gap-2">
             <div>
               <div class="font-extrabold text-slate-900">${p.contratista} <span class="text-blue-600">(${p.concesionaria})</span></div>
               <div class="text-[11px] text-slate-600">${p.nombre_obra}</div>
             </div>
-            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] shrink-0">${p.avance_fisico_pct}% avance</span>
+            <div onclick="event.stopPropagation()" class="flex items-center gap-1 shrink-0">
+              <input id="av_${p.id}" type="number" min="0" max="100" value="${Number(p.avance_fisico_pct) || 0}" onkeydown="if(event.key==='Enter') updateAvance(${p.id}, this.value)" title="Porcentaje de avance físico (INFOBRAS)" class="w-14 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-right text-[10px] font-bold" />
+              <span class="text-[10px] font-bold text-slate-600">%</span>
+              <button onclick="updateAvance(${p.id}, document.getElementById('av_${p.id}').value)" title="Guardar avance en Supabase" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px]">
+                Guardar
+              </button>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${Number(p.avance_fisico_pct) >= 75 ? 'bg-emerald-100 text-emerald-800' : Number(p.avance_fisico_pct) > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">
+                ${Number(p.avance_fisico_pct) >= 75 ? 'Listo GIS' : Number(p.avance_fisico_pct) > 0 ? 'En curso' : (p.fuente && p.fuente !== 'manual' ? p.fuente : 'Sin %')}
+              </span>
+            </div>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200 text-[11px]">
             <div class="text-slate-600">${p.contacto_nombre || 'Sin contacto'} · ${p.telefono || 'Sin tel.'}</div>
-            <div class="flex items-center gap-1.5">
-              <button onclick='loadIntoScripts(${JSON.stringify(p).replace(/'/g, "&apos;")})' class="px-2.5 py-1 rounded bg-blue-600 text-white font-bold">Preparar Mensaje</button>
+            <div onclick="event.stopPropagation()" class="flex items-center gap-1.5">
+              <button onclick="selectProspect(${p.id}, true)" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold">Preparar Mensaje</button>
               <select onchange="updateEstado(${p.id}, this.value)" class="px-2 py-1 rounded border border-slate-300 bg-white font-semibold">
                 <option value="por_contactar" ${p.estado === 'por_contactar' ? 'selected' : ''}>Por contactar</option>
                 <option value="contactado" ${p.estado === 'contactado' ? 'selected' : ''}>Contactado</option>
                 <option value="cotizado" ${p.estado === 'cotizado' ? 'selected' : ''}>Cotizado</option>
                 <option value="cerrado" ${p.estado === 'cerrado' ? 'selected' : ''}>Cerrado</option>
               </select>
+              <button onclick="deleteProspect(${p.id})" title="Eliminar prospecto" class="px-2 py-1 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">✕</button>
             </div>
           </div>
         </div>

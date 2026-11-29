@@ -27,7 +27,10 @@ BUYER_MAP = [
 EXCLUDE_WORDS = (
     'LIMPIEZA', 'MENSAJERIA', 'VIGILANCIA', 'RECLAMOS', 'TRANSPORTE DE BIENES',
     'SEGUROS', 'ALIMENTARIOS', 'DISPOSITIVOS MEDICOS', 'MEDICAMENTOS', 'TELEFONIA',
+    'AUDITORIA FINANCIERA', 'ASESORES', 'CONTABILIDAD', 'COBRANZA', 'PLAN DE INVERSIONES',
 )
+
+OLD_YEARS_RE = re.compile(r'-(201\d|202[0-2])-')
 
 WORKS_KEYWORDS = (
     'ELECTRIFICACION RURAL', 'REDES DE DISTRIBUCION', 'RED PRIMARIA',
@@ -93,11 +96,13 @@ def _extract_supplier(rel):
     for party in rel.get('parties') or []:
         if 'supplier' in (party.get('roles') or []):
             ruc = (party.get('identifier') or {}).get('id', '')
-            return party.get('name', '').strip(), ruc
-    return 'Por adjudicar (Convocado)', ''
+            name = (party.get('name') or '').strip()
+            if name:
+                return name, ruc
+    return '', ''
 
 
-def fetch_oece_prospects(pages=15):
+def fetch_oece_prospects(pages=50):
     def _get(page):
         url = OECE_RELEASES_URL.format(page=page)
         req = urllib.request.Request(
@@ -111,7 +116,7 @@ def fetch_oece_prospects(pages=15):
             return json.loads(resp.read().decode('utf-8')).get('releases', [])
 
     found = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
         for rels in ex.map(_get, range(1, pages + 1)):
             for r in rels:
                 buyer = ((r.get('buyer') or {}).get('name') or '').upper()
@@ -121,6 +126,8 @@ def fetch_oece_prospects(pages=15):
                 cat = (tender.get('mainProcurementCategory') or '').lower()
                 blob = f'{buyer} {title} {desc}'.upper()
 
+                if OLD_YEARS_RE.search(title):
+                    continue
                 if any(ex_w in blob for ex_w in EXCLUDE_WORDS):
                     continue
 
@@ -131,6 +138,8 @@ def fetch_oece_prospects(pages=15):
                     continue
 
                 contratista, ruc = _extract_supplier(r)
+                if not contratista:
+                    continue
                 status = tender.get('status', '')
                 date_str = (r.get('date') or '')[:10]
                 codigo = title or r.get('ocid', '')

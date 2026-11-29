@@ -30,7 +30,7 @@ class handler(BaseHTTPRequestHandler):
 
         token = auth.split(' ', 1)[1].strip()
         try:
-            result = sync_all(token=token, pages=12)
+            result = sync_all(token=token, pages=50)
             self._send_json(200, result)
         except urllib.error.HTTPError as e:
             detail = ''
