@@ -46,7 +46,15 @@ CURATED_DGER_PROSPECTS = [
         'ruc_contratista': '20614081865',
         'avance_fisico_pct': 0,
         'contacto_nombre': 'Carlos Alberto Yturry Mamani (Rep. Común)',
-        'notas': 'LP 0008-2024-MINEM/DGER · S/ 169.29M · 810 días · Sup: Consorcio Supervisor Puno Norte',
+        'telefono': '+51 951 926 200',
+        'correo': 'consipa@sipacontratistas.com',
+        'notas': (
+            'LP 0008-2024-MINEM/DGER · S/ 169.29M · 810 días · 552 loc.\n'
+            '[CONSORCIADO] Sipa Contratistas Generales S.R.L. | Tel: +51 951 926 200 / (051) 200-078 | Correo: consipa@sipacontratistas.com | Web: sipacontratistas.com\n'
+            '[CONSORCIADO] Energoret S.A.C. | Tel: +51 (1) 702-2566 | Correo: informes@energoret.com | Web: https://energoret.com\n'
+            '[CONSORCIADO] BBTI S.A.C. | Tel: +51 987 816 464 / +51 939 960 544 / +51 996 492 003 | Correo: ventas@bbti.com.pe / gerencia.comercial@bbti.com.pe | Web: https://www.bbti.com.pe\n'
+            '[CONSORCIADO] Obritec S.A.C. | Tel: +51 985 935 585 / (01) 436-3919 | Correo: hebermascco@gmail.com'
+        ),
         'fuente': 'DGER-MINEM',
     },
     {
@@ -179,7 +187,7 @@ def _sb_request(path, method='GET', body=None, token=None, api_key=None):
 
 def sync_all(token=None, api_key=None, pages=15):
     existing_rows = _sb_request(
-        'prospectos_seace?select=id,codigo_obra,nombre_obra,contratista,ruc_contratista,notas',
+        'prospectos_seace?select=id,codigo_obra,nombre_obra,contratista,ruc_contratista,telefono,correo,notas',
         method='GET',
         token=token,
         api_key=api_key,
@@ -214,11 +222,17 @@ def sync_all(token=None, api_key=None, pages=15):
             _sb_request('prospectos_seace', method='POST', body=payload, token=token, api_key=api_key)
             inserted += 1
         else:
+            new_tel = item.get('telefono', '')
+            new_mail = item.get('correo', '')
+            need_tel = bool(new_tel and not (prev.get('telefono') or '').strip())
+            need_mail = bool(new_mail and not (prev.get('correo') or '').strip())
             changed = (
                 (prev.get('nombre_obra') or '') != item['nombre_obra']
                 or (prev.get('contratista') or '') != item['contratista']
                 or (prev.get('ruc_contratista') or '') != item['ruc_contratista']
                 or (prev.get('notas') or '') != item['notas']
+                or need_tel
+                or need_mail
             )
             if not changed:
                 skipped += 1
@@ -231,6 +245,10 @@ def sync_all(token=None, api_key=None, pages=15):
                     'fuente': item['fuente'],
                     'updated_at': now_iso,
                 }
+                if need_tel:
+                    patch['telefono'] = new_tel
+                if need_mail:
+                    patch['correo'] = new_mail
                 q_code = urllib.parse.quote(code, safe='')
                 _sb_request(f'prospectos_seace?codigo_obra=eq.{q_code}', method='PATCH', body=patch, token=token, api_key=api_key)
                 updated += 1

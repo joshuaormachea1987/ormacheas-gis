@@ -226,6 +226,17 @@
         </section>
       </div>
 
+      <!-- Panel de Empresas Consorciadas (visible al seleccionar obra con consorciados) -->
+      <section id="consorciadosPanel" class="hidden bg-white rounded-2xl border border-blue-200 shadow-sm p-5 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-extrabold text-base text-slate-900">Empresas Consorciadas — <span id="consObraTitle" class="text-blue-700"></span></h2>
+            <p class="text-xs text-slate-500">Contacta directamente a cualquiera de las empresas integrantes por WhatsApp, Correo, Web o LinkedIn, o úsala para personalizar los guiones abajo.</p>
+          </div>
+        </div>
+        <div id="consorciadosGrid" class="grid md:grid-cols-2 gap-3"></div>
+      </section>
+
       <!-- Generador de Guiones de Contacto -->
       <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -484,6 +495,42 @@
         showSyncBanner(`✓ Avance actualizado a ${pct}% en Supabase.`);
       }
 
+      let editingProspectId = null;
+
+      function toggleEditProspect(id) {
+        editingProspectId = editingProspectId === id ? null : id;
+        renderProspects();
+      }
+
+      async function saveProspectDetails(id) {
+        const contacto_nombre = document.getElementById(`edCont_${id}`).value.trim();
+        const telefono = document.getElementById(`edTel_${id}`).value.trim();
+        const correo = document.getElementById(`edMail_${id}`).value.trim();
+        const notas = document.getElementById(`edNotas_${id}`).value.trim();
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/prospectos_seace?id=eq.${id}`, {
+          method: 'PATCH',
+          headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contacto_nombre, telefono, correo, notas })
+        });
+        if (!res.ok) {
+          showSyncBanner('Error al guardar datos de contacto (HTTP ' + res.status + ').', 'err');
+          return;
+        }
+        editingProspectId = null;
+        await loadProspects();
+        showSyncBanner('✓ Datos de contacto y seguimiento actualizados.');
+      }
+
+      function openProspectWA(id) {
+        const p = prospects.find(x => x.id === id);
+        if (!p || !p.telefono) return;
+        selectProspect(id);
+        const digits = String(p.telefono).replace(/\D/g, '');
+        const phone = digits.startsWith('51') ? digits : '51' + digits;
+        const msg = encodeURIComponent(document.getElementById('scriptWA').value);
+        window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+      }
+
       async function deleteProspect(id) {
         if (!accessToken || !confirm('¿Eliminar este prospecto de tu cartera?')) return;
         await fetch(`${SUPABASE_URL}/rest/v1/prospectos_seace?id=eq.${id}`, {
@@ -495,6 +542,100 @@
 
       let selectedProspectId = null;
 
+      function parseConsorciados(notas) {
+        const lines = String(notas || '').split('\n');
+        const list = [];
+        lines.forEach(line => {
+          const t = line.trim();
+          if (!t.startsWith('[CONSORCIADO]')) return;
+          const parts = t.replace('[CONSORCIADO]', '').trim().split('|').map(x => x.trim());
+          const nombre = parts[0] || '';
+          const item = { nombre, tels: [], mails: [], web: '' };
+          parts.slice(1).forEach(part => {
+            if (part.startsWith('Tel:')) {
+              item.tels = part.replace('Tel:', '').split('/').map(x => x.trim()).filter(Boolean);
+            } else if (part.startsWith('Correo:')) {
+              item.mails = part.replace('Correo:', '').split('/').map(x => x.trim()).filter(Boolean);
+            } else if (part.startsWith('Web:')) {
+              item.web = part.replace('Web:', '').trim();
+            }
+          });
+          if (nombre) list.push(item);
+        });
+        return list;
+      }
+
+      function renderConsorciadosPanel(p) {
+        const panel = document.getElementById('consorciadosPanel');
+        const grid = document.getElementById('consorciadosGrid');
+        const list = p ? parseConsorciados(p.notas) : [];
+        if (!list.length) {
+          panel.classList.add('hidden');
+          grid.innerHTML = '';
+          return;
+        }
+        document.getElementById('consObraTitle').textContent = p.contratista;
+        panel.classList.remove('hidden');
+        grid.innerHTML = list.map(c => {
+          const safeName = c.nombre.replace(/'/g, "\\'");
+          const waButtons = c.tels
+            .filter(t => /\+?51\s*9|\b9\d{8}/.test(t))
+            .map(t => {
+              const digits = t.replace(/\D/g, '');
+              const phone = digits.startsWith('51') ? digits : '51' + digits;
+              return `<button onclick="sendCompanyWA('${safeName}', '${phone}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">WhatsApp ${t} ↗</button>`;
+            }).join('');
+          const telText = c.tels.join(' · ') || 'Sin teléfono';
+          const mailButtons = c.mails.map(m =>
+            `<button onclick="sendCompanyMail('${safeName}', '${m}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">Correo: ${m} ↗</button>`
+          ).join('');
+          const webHref = c.web ? (c.web.startsWith('http') ? c.web : 'https://' + c.web) : '';
+          const liHref = `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(c.nombre)}`;
+          return `
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-extrabold text-sm text-slate-900">${c.nombre}</div>
+                  <div class="text-[11px] text-slate-600">Tel: ${telText}</div>
+                </div>
+                <button onclick="useCompanyInScripts('${safeName}')" class="px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px] shrink-0">
+                  Usar en Guiones
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-1.5 text-[11px]">
+                ${waButtons}
+                ${mailButtons}
+                ${webHref ? `<a href="${webHref}" target="_blank" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold">Web ↗</a>` : ''}
+                <a href="${liHref}" target="_blank" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">LinkedIn ↗</a>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function useCompanyInScripts(companyName) {
+        document.getElementById('gEmpresa').value = companyName;
+        updateScripts();
+        document.getElementById('scriptWA').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+
+      function sendCompanyWA(companyName, phone) {
+        document.getElementById('gEmpresa').value = companyName;
+        updateScripts();
+        const msg = encodeURIComponent(document.getElementById('scriptWA').value);
+        window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+      }
+
+      function sendCompanyMail(companyName, email) {
+        document.getElementById('gEmpresa').value = companyName;
+        updateScripts();
+        const full = document.getElementById('scriptMail').value;
+        const lines = full.split('\n');
+        const subj = lines[0].replace(/^Asunto:\s*/i, '');
+        const body = lines.slice(2).join('\n');
+        window.open(`mailto:${email}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`, '_blank');
+      }
+
       function selectProspect(id, scroll = false) {
         const p = prospects.find(x => x.id === id);
         if (!p) return;
@@ -504,9 +645,13 @@
         document.getElementById('gObra').value = p.nombre_obra || '[Nombre de la Obra]';
         document.getElementById('gConc').value = p.concesionaria || 'Distriluz';
         updateScripts();
+        renderConsorciadosPanel(p);
         renderProspects();
         if (scroll) {
-          document.getElementById('scriptWA').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const targetEl = document.getElementById('consorciadosPanel').classList.contains('hidden')
+            ? document.getElementById('scriptWA')
+            : document.getElementById('consorciadosPanel');
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       }
 
@@ -541,8 +686,34 @@
               </span>
             </div>
           </div>
+          <div class="text-[11px] text-slate-600 space-y-1">
+            <div>
+              <strong>Contacto:</strong> ${p.contacto_nombre || 'Sin contacto'} ·
+              <strong>Tel:</strong> ${p.telefono || 'Sin tel.'} ·
+              <strong>Correo:</strong> ${p.correo || 'Sin correo'}
+            </div>
+            ${p.notas ? `<div class="bg-white/80 border border-slate-200 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-600 leading-relaxed">${p.notas}</div>` : ''}
+          </div>
+          ${editingProspectId === p.id ? `
+            <div onclick="event.stopPropagation()" class="bg-white border border-blue-200 rounded-xl p-3 space-y-2 text-[11px]">
+              <div class="grid sm:grid-cols-3 gap-2">
+                <input id="edCont_${p.id}" type="text" value="${(p.contacto_nombre || '').replace(/"/g, '&quot;')}" placeholder="Contacto / Residente" class="px-2 py-1 rounded border border-slate-300" />
+                <input id="edTel_${p.id}" type="text" value="${(p.telefono || '').replace(/"/g, '&quot;')}" placeholder="Teléfono / WhatsApp" class="px-2 py-1 rounded border border-slate-300" />
+                <input id="edMail_${p.id}" type="text" value="${(p.correo || '').replace(/"/g, '&quot;')}" placeholder="Correo" class="px-2 py-1 rounded border border-slate-300" />
+              </div>
+              <textarea id="edNotas_${p.id}" rows="2" placeholder="Notas, consorciados, teléfonos adicionales..." class="w-full px-2 py-1 rounded border border-slate-300">${p.notas || ''}</textarea>
+              <div class="flex justify-end gap-1.5">
+                <button onclick="toggleEditProspect(${p.id})" class="px-2.5 py-1 rounded border border-slate-300 bg-slate-50 font-semibold">Cancelar</button>
+                <button onclick="saveProspectDetails(${p.id})" class="px-3 py-1 rounded bg-emerald-600 text-white font-bold">Guardar Datos</button>
+              </div>
+            </div>
+          ` : ''}
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200 text-[11px]">
-            <div class="text-slate-600">${p.contacto_nombre || 'Sin contacto'} · ${p.telefono || 'Sin tel.'}</div>
+            <div onclick="event.stopPropagation()" class="flex flex-wrap items-center gap-1.5">
+              ${p.telefono ? `<button onclick="openProspectWA(${p.id})" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold">WhatsApp ↗</button>` : ''}
+              ${p.correo ? `<a href="mailto:${p.correo}" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-800 text-white font-bold">Correo ↗</a>` : ''}
+              <button onclick="toggleEditProspect(${p.id})" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-700">✎ Editar contacto</button>
+            </div>
             <div onclick="event.stopPropagation()" class="flex items-center gap-1.5">
               <button onclick="selectProspect(${p.id}, true)" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold">Preparar Mensaje</button>
               <select onchange="updateEstado(${p.id}, this.value)" class="px-2 py-1 rounded border border-slate-300 bg-white font-semibold">
