@@ -77,6 +77,7 @@
             Historial BD
           </button>
         </div>
+        <a href="./admin.html" class="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold">← Panel Admin</a>
         <a href="./tarifario.html" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold">Tarifario</a>
         <a href="./crm.html" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold">CRM</a>
         <button id="btnSaveQuote" onclick="saveQuoteToDB()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
@@ -486,29 +487,42 @@
           </tr>
         `;
       } else {
-        let lastCat = '';
-        let hasRows = false;
+        const grouped = new Map();
         items.forEach(it => {
           if (it.qty <= 0) return;
-          hasRows = true;
-          if (it.cat !== lastCat) {
-            lastCat = it.cat;
-            tbody.innerHTML += `<tr class="bg-slate-100"><td colspan="5" class="py-1 px-2.5 font-extrabold text-[10px] text-blue-800 tracking-wider">${it.cat}</td></tr>`;
-          }
-          const lineTotal = it.qty * it.price;
-          subtotal += lineTotal;
-          tbody.innerHTML += `
-            <tr>
-              <td class="py-1 px-2.5 text-slate-800">${it.name}</td>
-              <td class="py-1 px-2 text-center text-slate-500">${it.unit}</td>
-              <td class="py-1 px-2 text-right">${it.qty}</td>
-              <td class="py-1 px-2 text-right">${it.price.toFixed(2)}</td>
-              <td class="py-1 px-2.5 text-right font-semibold">${lineTotal.toFixed(2)}</td>
-            </tr>
-          `;
+          if (!grouped.has(it.cat)) grouped.set(it.cat, []);
+          grouped.get(it.cat).push(it);
         });
-        if (!hasRows) {
+
+        if (!grouped.size) {
           tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-slate-400">Ingresa las cantidades en "3. Metrados de Obra" para calcular la cotización.</td></tr>`;
+        } else {
+          let htmlRows = '';
+          grouped.forEach((catItems, catName) => {
+            htmlRows += `<tr class="bg-slate-100"><td colspan="5" class="py-1 px-2.5 font-extrabold text-[10px] text-blue-800 tracking-wider">${escHtml(catName)}</td></tr>`;
+            let catSub = 0;
+            catItems.forEach(it => {
+              const lineTotal = it.qty * it.price;
+              catSub += lineTotal;
+              subtotal += lineTotal;
+              htmlRows += `
+                <tr>
+                  <td class="py-1 px-2.5 text-slate-800">${escHtml(it.name)}</td>
+                  <td class="py-1 px-2 text-center text-slate-500">${escHtml(it.unit)}</td>
+                  <td class="py-1 px-2 text-right">${it.qty}</td>
+                  <td class="py-1 px-2 text-right">${it.price.toFixed(2)}</td>
+                  <td class="py-1 px-2.5 text-right font-semibold">${lineTotal.toFixed(2)}</td>
+                </tr>
+              `;
+            });
+            htmlRows += `
+              <tr class="bg-blue-50/70 border-t border-slate-300">
+                <td colspan="4" class="py-1.5 px-2.5 text-right font-bold text-slate-700">Subtotal ${escHtml(catName)}:</td>
+                <td class="py-1.5 px-2.5 text-right font-extrabold text-blue-800">${fmt(catSub)}</td>
+              </tr>
+            `;
+          });
+          tbody.innerHTML = htmlRows;
         }
       }
 
@@ -580,6 +594,9 @@
       el.addEventListener('change', renderQuote);
     });
 
+    const TOKEN_KEY = 'ormacheas_admin_token';
+    const EMAIL_KEY = 'ormacheas_admin_email';
+
     async function adminSignIn() {
       const email = document.getElementById('adminEmail').value.trim();
       const password = document.getElementById('adminPass').value;
@@ -603,20 +620,33 @@
           return;
         }
         accessToken = data.access_token;
-        document.getElementById('adminEmailLabel').textContent = email;
-        document.getElementById('authGate').classList.add('hidden');
-        document.getElementById('appTopBar').classList.remove('hidden');
-        switchView('editor');
-        await loadTariffFromDB();
-        await loadQuotesHistory();
+        sessionStorage.setItem(TOKEN_KEY, accessToken);
+        sessionStorage.setItem(EMAIL_KEY, email);
+        await enterCotizador(email);
       } catch (err) {
         errEl.textContent = 'Error de conexión: ' + err.message;
         errEl.classList.remove('hidden');
       }
     }
 
+    async function enterCotizador(email) {
+      document.getElementById('adminEmailLabel').textContent = email || 'Administrador';
+      document.getElementById('authGate').classList.add('hidden');
+      document.getElementById('appTopBar').classList.remove('hidden');
+      switchView('editor');
+      await loadTariffFromDB();
+      await loadQuotesHistory();
+      const reopenId = sessionStorage.getItem('ormacheas_reopen_quote_id');
+      if (reopenId) {
+        sessionStorage.removeItem('ormacheas_reopen_quote_id');
+        reopenQuote(parseInt(reopenId, 10));
+      }
+    }
+
     function adminSignOut() {
       accessToken = null;
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(EMAIL_KEY);
       items = [];
       quotesHistory = [];
       document.getElementById('adminPass').value = '';
@@ -626,6 +656,15 @@
       document.getElementById('authGate').classList.remove('hidden');
       document.getElementById('historyList').innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">Cargando historial...</td></tr>';
     }
+
+    (function initSession() {
+      const savedToken = sessionStorage.getItem(TOKEN_KEY);
+      const savedEmail = sessionStorage.getItem(EMAIL_KEY);
+      if (savedToken) {
+        accessToken = savedToken;
+        enterCotizador(savedEmail);
+      }
+    })();
 
     async function loadQuotesHistory() {
       if (!accessToken) return;

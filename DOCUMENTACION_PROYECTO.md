@@ -29,9 +29,11 @@ Posicionar comercialmente a **Ormacheas Ingenieros — Soluciones GIS** (sede en
     * Galería **Evidencia Real en GE Smallworld** con Lightbox interactivo (`Imagen8`, `Imagen13` e `Imagen15`).
     * Sección **Proyectos Ejecutados** (incluyendo Electrocentro Huánuco 333 localidades, Consorcio GUVI, Zorritos, Megacables, PACOSA Ayabaca 323 localidades y Cajamarca 450 localidades).
     * Cotizador rápido conectado directo a WhatsApp (`+51 968 111 592`).
+  * `web/admin.html` — **Centro de Control Administrativo (Login Único):**
+    * Accesible desde el enlace discreto `🔒 Acceso Administrativo` en el pie de página de `web/index.html`.
+    * Protegido con **Supabase Auth** y sesión compartida en `sessionStorage` (`ormacheas_admin_token`), mostrando KPIs en vivo, últimas cotizaciones/solicitudes web, **Directorio Consolidado de Clientes** y accesos directos a `cotizador.html`, `tarifario.html` y `crm.html`.
   * `web/tarifario.html` — **Control Tarifario Operativo (Admin):**
-    * Lee y actualiza en vivo la tabla `tarifario_gis` de Supabase.
-    * Requiere inicio de sesión con usuario administrador de **Supabase Auth** para editar precios unitarios por **Red Secundaria (RS)**, **Red Primaria (RP)** y **Línea Primaria (LP)**, agregar componentes o desactivarlos.
+    * Protegido con pantalla de login (`#authGate`) y sesión compartida; lee y actualiza en vivo `tarifario_gis` (RS, RP, LP).
   * `web/cotizador.html` — **Cotizador Ejecutivo A4 (PDF + BD + Historial Admin):**
     * Protegido íntegramente por inicio de sesión administrador (**Supabase Auth**) para mantener tarifas e historial ocultos al cliente.
     * Sincroniza tarifas en vivo desde `tarifario_gis`.

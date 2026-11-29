@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Administrativo | Ormacheas Ingenieros — Soluciones GIS</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased m-0 p-0">
+
+  <!-- Pantalla de Login Admin -->
+  <div id="authGate" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-lg p-7 space-y-5">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0">GIS</div>
+        <div>
+          <h1 class="font-extrabold text-base text-slate-900">Panel Administrativo</h1>
+          <p class="text-xs text-slate-500">Ormacheas Ingenieros · Soluciones GIS</p>
+        </div>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <label class="block space-y-1">
+          <span class="font-bold text-slate-700">Correo Administrador</span>
+          <input id="adminEmail" type="email" placeholder="correo@ejemplo.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:outline-none focus:border-blue-500" />
+        </label>
+        <label class="block space-y-1">
+          <span class="font-bold text-slate-700">Contraseña</span>
+          <input id="adminPass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter') adminSignIn()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:outline-none focus:border-blue-500" />
+        </label>
+        <div id="adminLoginError" class="hidden text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
+        <button onclick="adminSignIn()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-sm transition-colors">
+          Ingresar al Panel de Control
+        </button>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+        <span>Protegido con Supabase Auth</span>
+        <a href="./index.html" class="font-semibold text-blue-600 hover:underline">← Volver a la web pública</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel Principal (solo autenticado) -->
+  <div id="adminApp" class="hidden min-h-screen flex flex-col">
+    <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
+      <div class="max-w-6xl mx-auto px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center">GIS</div>
+          <div>
+            <div class="font-extrabold text-sm sm:text-base text-slate-900">Centro de Control Administrativo</div>
+            <div class="text-[11px] text-slate-500">
+              Sesión activa: <span id="adminEmailLabel" class="font-semibold text-blue-700"></span>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button onclick="loadDashboard()" class="px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">
+            ↻ Actualizar Datos
+          </button>
+          <a href="./index.html" target="_blank" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold">
+            Ver Web Pública ↗
+          </a>
+          <button onclick="adminSignOut()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold">
+            Salir
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto px-5 py-7 space-y-7">
+      <div id="dashBanner" class="hidden rounded-xl px-4 py-2.5 text-xs font-bold border"></div>
+
+      <!-- KPIs -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Solicitudes / Borradores</div>
+          <div id="kpiBorradores" class="text-2xl font-extrabold text-amber-600">-</div>
+          <div class="text-[11px] text-slate-500">Pendientes por cotizar/enviar</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Cotizaciones Aprobadas</div>
+          <div id="kpiAprobadas" class="text-2xl font-extrabold text-emerald-600">-</div>
+          <div id="kpiMontoAprobado" class="text-[11px] font-semibold text-slate-600">S/ 0.00</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Prospectos Activos</div>
+          <div id="kpiProspectos" class="text-2xl font-extrabold text-blue-600">-</div>
+          <div class="text-[11px] text-slate-500">Por contactar en CRM</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Tarifario Activo</div>
+          <div id="kpiTarifas" class="text-2xl font-extrabold text-slate-900">-</div>
+          <div class="text-[11px] text-slate-500">Ítems (RS / RP / LP)</div>
+        </div>
+      </section>
+
+      <!-- Módulos de Gestión -->
+      <section class="space-y-3">
+        <h2 class="font-extrabold text-base text-slate-900">Módulos de Gestión</h2>
+        <div class="grid md:grid-cols-3 gap-4">
+          <a href="./cotizador.html" class="group bg-white rounded-2xl border border-slate-200 hover:border-blue-400 shadow-sm p-5 space-y-2 transition-all">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-extrabold">Cotizador + BD</span>
+              <span class="text-slate-400 group-hover:text-blue-600 font-bold">→</span>
+            </div>
+            <div class="font-extrabold text-sm text-slate-900">Cotizador Ejecutivo e Historial</div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Reabre solicitudes web, calcula presupuestos con tarifas en vivo, cambia estados y genera el PDF A4.
+            </p>
+          </a>
+
+          <a href="./tarifario.html" class="group bg-white rounded-2xl border border-slate-200 hover:border-emerald-400 shadow-sm p-5 space-y-2 transition-all">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-extrabold">Precios Unitarios</span>
+              <span class="text-slate-400 group-hover:text-emerald-600 font-bold">→</span>
+            </div>
+            <div class="font-extrabold text-sm text-slate-900">Tarifario Operativo</div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Edita precios unitarios de Red Secundaria (RS), Red Primaria (RP) y Línea Primaria (LP) en tiempo real.
+            </p>
+          </a>
+
+          <a href="./crm.html" class="group bg-white rounded-2xl border border-slate-200 hover:border-indigo-400 shadow-sm p-5 space-y-2 transition-all">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-extrabold">Prospección B2B</span>
+              <span class="text-slate-400 group-hover:text-indigo-600 font-bold">→</span>
+            </div>
+            <div class="font-extrabold text-sm text-slate-900">CRM y Guiones Comerciales</div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Registra obras de INFOBRAS, DGER y Claro; genera guiones listos para WhatsApp, Correo y LinkedIn.
+            </p>
+          </a>
+        </div>
+      </section>
+
+      <!-- Gestión Completa de Cotizaciones y Solicitudes -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-extrabold text-base text-slate-900">Gestión de Cotizaciones y Solicitudes Web</h2>
+            <p class="text-xs text-slate-500">Visualiza todas las cotizaciones, filtra por estado, aprueba/rechaza o ábrelas directo en el Cotizador A4.</p>
+          </div>
+          <a href="./cotizador.html" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">
+            + Nueva Cotización
+          </a>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="quoteSearch" type="text" oninput="renderQuotesTable()" placeholder="Buscar N°, empresa, RUC, obra o concesionaria..." class="px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 w-72" />
+            <select id="quoteEstado" onchange="renderQuotesTable()" class="px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 font-semibold">
+              <option value="todos">Todos los estados</option>
+              <option value="borrador">Borrador</option>
+              <option value="enviada">Enviada</option>
+              <option value="aprobada">Aprobada</option>
+              <option value="rechazada">Rechazada</option>
+            </select>
+          </div>
+          <div id="quoteStats" class="font-semibold text-slate-600">0 cotizaciones</div>
+        </div>
+
+        <div class="overflow-x-auto max-h-96 overflow-y-auto border border-slate-200 rounded-xl">
+          <table class="w-full border-collapse text-xs">
+            <thead class="sticky top-0 bg-slate-100 z-10">
+              <tr class="text-slate-600 border-b border-slate-200">
+                <th class="text-left py-2.5 px-3">N° / Fecha</th>
+                <th class="text-left py-2.5 px-3">Empresa / RUC</th>
+                <th class="text-left py-2.5 px-3">Obra / Concesionaria</th>
+                <th class="text-right py-2.5 px-3">Monto (S/)</th>
+                <th class="text-center py-2.5 px-3">Estado</th>
+                <th class="text-right py-2.5 px-3">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="recentQuotesBody" class="divide-y divide-slate-200">
+              <tr><td colspan="6" class="py-6 text-center text-slate-400">Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Directorio Consolidado de Clientes -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-extrabold text-base text-slate-900">Directorio de Clientes y Contratistas</h2>
+            <p class="text-xs text-slate-500">Consolidado automático desde tus cotizaciones y prospectos registrados.</p>
+          </div>
+          <input id="clientSearch" type="text" oninput="renderClients()" placeholder="Buscar empresa, RUC o contacto..." class="px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs w-64" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 border-y border-slate-200">
+                <th class="text-left py-2 px-3">Empresa / RUC</th>
+                <th class="text-left py-2 px-3">Contacto / Datos</th>
+                <th class="text-left py-2 px-3">Concesionarias</th>
+                <th class="text-center py-2 px-3">Cotizaciones / Obras</th>
+                <th class="text-right py-2 px-3">Aprobado (S/)</th>
+              </tr>
+            </thead>
+            <tbody id="clientsBody" class="divide-y divide-slate-200">
+              <tr><td colspan="5" class="py-6 text-center text-slate-400">Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://proskulsagclvnmzkuyx.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InByb3NrdWxzYWdjbHZubXprdXl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1NzM4ODQsImV4cCI6MjExMTE0OTg4NH0.t4NAaBe8WFOh5LiTDSaiNOX75BtvyJwD_6Dns1h6tBE';
+    const TOKEN_KEY = 'ormacheas_admin_token';
+    const EMAIL_KEY = 'ormacheas_admin_email';
+
+    let accessToken = null;
+    let allQuotes = [];
+    let allProspects = [];
+    let allTariffs = [];
+    let consolidatedClients = [];
+
+    function escHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function fmt(n) {
+      return 'S/ ' + Number(n || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function showBanner(msg, type = 'ok') {
+      const el = document.getElementById('dashBanner');
+      el.textContent = msg;
+      el.className = type === 'err'
+        ? 'rounded-xl px-4 py-2.5 text-xs font-bold border bg-rose-50 border-rose-200 text-rose-800'
+        : 'rounded-xl px-4 py-2.5 text-xs font-bold border bg-emerald-50 border-emerald-200 text-emerald-800';
+      setTimeout(() => el.classList.add('hidden'), 4000);
+    }
+
+    async function adminSignIn() {
+      const email = document.getElementById('adminEmail').value.trim();
+      const password = document.getElementById('adminPass').value;
+      const errEl = document.getElementById('adminLoginError');
+      errEl.classList.add('hidden');
+      if (!email || !password) {
+        errEl.textContent = 'Ingresa correo y contraseña.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+          method: 'POST',
+          headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = 'Error: ' + (data.error_description || data.msg || 'Credenciales inválidas');
+          errEl.classList.remove('hidden');
+          return;
+        }
+        accessToken = data.access_token;
+        sessionStorage.setItem(TOKEN_KEY, accessToken);
+        sessionStorage.setItem(EMAIL_KEY, email);
+        enterPanel(email);
+      } catch (err) {
+        errEl.textContent = 'Error de conexión: ' + err.message;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function enterPanel(email) {
+      document.getElementById('adminEmailLabel').textContent = email || 'Administrador';
+      document.getElementById('authGate').classList.add('hidden');
+      document.getElementById('adminApp').classList.remove('hidden');
+      loadDashboard();
+    }
+
+    function adminSignOut() {
+      accessToken = null;
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(EMAIL_KEY);
+      document.getElementById('adminPass').value = '';
+      document.getElementById('adminApp').classList.add('hidden');
+      document.getElementById('authGate').classList.remove('hidden');
+    }
+
+    async function fetchTable(path) {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+        headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}` }
+      });
+      if (res.status === 401) {
+        adminSignOut();
+        throw new Error('Sesión expirada. Vuelve a iniciar sesión.');
+      }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }
+
+    async function loadDashboard() {
+      if (!accessToken) return;
+      try {
+        const [quotes, prospects, tariffs] = await Promise.all([
+          fetchTable('cotizaciones_gis?select=*&order=created_at.desc'),
+          fetchTable('prospectos_seace?select=*&order=created_at.desc'),
+          fetchTable('tarifario_gis?select=*&activo=eq.true')
+        ]);
+        allQuotes = quotes;
+        allProspects = prospects;
+        allTariffs = tariffs;
+
+        updateKPIs();
+        renderQuotesTable();
+        buildConsolidatedClients();
+        renderClients();
+      } catch (err) {
+        showBanner('Error cargando panel: ' + err.message, 'err');
+      }
+    }
+
+    function updateKPIs() {
+      const borradores = allQuotes.filter(q => q.estado === 'borrador').length;
+      const aprobadas = allQuotes.filter(q => q.estado === 'aprobada');
+      const montoAprobado = aprobadas.reduce((acc, q) => acc + parseFloat(q.total || 0), 0);
+      const porContactar = allProspects.filter(p => p.estado === 'por_contactar').length;
+
+      document.getElementById('kpiBorradores').textContent = borradores;
+      document.getElementById('kpiAprobadas').textContent = aprobadas.length;
+      document.getElementById('kpiMontoAprobado').textContent = fmt(montoAprobado);
+      document.getElementById('kpiProspectos').textContent = porContactar;
+      document.getElementById('kpiTarifas').textContent = allTariffs.length;
+    }
+
+    function calcRefTotal(q) {
+      const stored = parseFloat(q.total || 0);
+      if (stored > 0) return { amount: stored, ref: false };
+      const det = Array.isArray(q.detalle_json) ? q.detalle_json : [];
+      let sum = 0;
+      det.forEach(d => {
+        const t = allTariffs.find(x => x.categoria === d.cat && x.componente === d.name);
+        if (t) sum += parseFloat(d.qty || 0) * parseFloat(t.precio_unitario || 0);
+      });
+      return { amount: sum, ref: sum > 0 };
+    }
+
+    function renderQuotesTable() {
+      const q = document.getElementById('quoteSearch').value.trim().toLowerCase();
+      const est = document.getElementById('quoteEstado').value;
+      const filtered = allQuotes.filter(c => {
+        const matchEst = est === 'todos' || c.estado === est;
+        const text = `${c.numero} ${c.cliente_empresa} ${c.ruc || ''} ${c.obra} ${c.concesionaria}`.toLowerCase();
+        return matchEst && (!q || text.includes(q));
+      });
+
+      const sumTotal = filtered.reduce((acc, c) => acc + calcRefTotal(c).amount, 0);
+      document.getElementById('quoteStats').textContent = `${filtered.length} de ${allQuotes.length} cotizaciones · ${fmt(sumTotal)}`;
+
+      const body = document.getElementById('recentQuotesBody');
+      if (!filtered.length) {
+        body.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">No hay cotizaciones que coincidan con el filtro.</td></tr>';
+        return;
+      }
+      const badgeMap = {
+        borrador: 'bg-slate-100 text-slate-700 border-slate-300',
+        enviada: 'bg-blue-50 text-blue-700 border-blue-200',
+        aprobada: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        rechazada: 'bg-rose-50 text-rose-700 border-rose-200'
+      };
+      body.innerHTML = filtered.map(c => {
+        const fecha = c.created_at ? new Date(c.created_at).toLocaleDateString('es-PE') : '-';
+        const tot = calcRefTotal(c);
+        const cls = badgeMap[c.estado] || badgeMap.borrador;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 align-top">
+              <div class="font-bold text-slate-900">${escHtml(c.numero)}</div>
+              <div class="text-[11px] text-slate-400">${fecha}</div>
+            </td>
+            <td class="py-2.5 px-3 align-top">
+              <div class="font-semibold text-slate-800">${escHtml(c.cliente_empresa)}</div>
+              <div class="text-[11px] text-slate-500">RUC: ${escHtml(c.ruc || '-')}</div>
+            </td>
+            <td class="py-2.5 px-3 align-top">
+              <div class="text-slate-800 truncate max-w-xs">${escHtml(c.obra)}</div>
+              <div class="text-[11px] text-blue-700 font-semibold">${escHtml(c.concesionaria)} · ${escHtml(c.modalidad)}</div>
+            </td>
+            <td class="py-2.5 px-3 align-top text-right font-bold whitespace-nowrap">
+              ${tot.ref ? '<span class="text-blue-700" title="Calculado con tarifario actual">~ ' + fmt(tot.amount) + '</span><div class="text-[10px] font-normal text-slate-400">Ref. web</div>' : fmt(tot.amount)}
+            </td>
+            <td class="py-2.5 px-3 align-top text-center">
+              <select onchange="updateQuoteStatus(${c.id}, this.value)" class="px-2 py-1 rounded-lg border text-[11px] font-bold ${cls}">
+                <option value="borrador" ${c.estado === 'borrador' ? 'selected' : ''}>Borrador</option>
+                <option value="enviada" ${c.estado === 'enviada' ? 'selected' : ''}>Enviada</option>
+                <option value="aprobada" ${c.estado === 'aprobada' ? 'selected' : ''}>Aprobada</option>
+                <option value="rechazada" ${c.estado === 'rechazada' ? 'selected' : ''}>Rechazada</option>
+              </select>
+            </td>
+            <td class="py-2.5 px-3 align-top text-right whitespace-nowrap space-x-1">
+              <button onclick="openInCotizador(${c.id})" class="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px]">
+                Abrir
+              </button>
+              <button onclick="deleteQuote(${c.id}, '${escHtml(c.numero)}')" class="px-2 py-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">
+                ✕
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function updateQuoteStatus(id, estado) {
+      if (!accessToken) return;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/cotizaciones_gis?id=eq.${id}`, {
+          method: 'PATCH',
+          headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ estado })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const q = allQuotes.find(x => x.id === id);
+        if (q) q.estado = estado;
+        updateKPIs();
+        renderQuotesTable();
+        buildConsolidatedClients();
+        renderClients();
+        showBanner(`✓ Estado actualizado a "${estado}".`);
+      } catch (err) {
+        showBanner('Error al actualizar estado: ' + err.message, 'err');
+      }
+    }
+
+    function openInCotizador(id) {
+      sessionStorage.setItem('ormacheas_reopen_quote_id', String(id));
+      window.location.href = './cotizador.html';
+    }
+
+    async function deleteQuote(id, numero) {
+      if (!accessToken || !confirm(`¿Eliminar la cotización ${numero}?`)) return;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/cotizaciones_gis?id=eq.${id}`, {
+          method: 'DELETE',
+          headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${accessToken}` }
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        allQuotes = allQuotes.filter(x => x.id !== id);
+        updateKPIs();
+        renderQuotesTable();
+        buildConsolidatedClients();
+        renderClients();
+        showBanner(`✓ Cotización ${numero} eliminada.`);
+      } catch (err) {
+        showBanner('Error al eliminar: ' + err.message, 'err');
+      }
+    }
+
+    function buildConsolidatedClients() {
+      const map = new Map();
+      const upsert = (name, patch) => {
+        const clean = (name || '').trim();
+        if (!clean || clean.toLowerCase() === 'no especificada') return;
+        const key = clean.toUpperCase();
+        if (!map.has(key)) {
+          map.set(key, {
+            empresa: clean,
+            ruc: '',
+            contactos: new Set(),
+            concesionarias: new Set(),
+            quotes: 0,
+            obras: 0,
+            aprobado: 0
+          });
+        }
+        const entry = map.get(key);
+        if (patch.ruc && !entry.ruc) entry.ruc = patch.ruc;
+        if (patch.contacto) entry.contactos.add(patch.contacto);
+        if (patch.conc) entry.concesionarias.add(patch.conc);
+        if (patch.quote) {
+          entry.quotes += 1;
+          if (patch.aprobado) entry.aprobado += patch.aprobado;
+        }
+        if (patch.obra) entry.obras += 1;
+      };
+
+      allQuotes.forEach(q => {
+        upsert(q.cliente_empresa, {
+          ruc: q.ruc,
+          contacto: q.atencion,
+          conc: q.concesionaria,
+          quote: true,
+          aprobado: q.estado === 'aprobada' ? parseFloat(q.total || 0) : 0
+        });
+      });
+
+      allProspects.forEach(p => {
+        const contactParts = [p.contacto_nombre, p.telefono, p.correo].filter(Boolean).join(' · ');
+        upsert(p.contratista, {
+          ruc: p.ruc_contratista,
+          contacto: contactParts,
+          conc: p.concesionaria,
+          obra: true
+        });
+      });
+
+      consolidatedClients = Array.from(map.values()).sort((a, b) => (b.aprobado - a.aprobado) || (b.quotes + b.obras) - (a.quotes + a.obras));
+    }
+
+    function renderClients() {
+      const q = document.getElementById('clientSearch').value.trim().toLowerCase();
+      const filtered = consolidatedClients.filter(c => {
+        const text = `${c.empresa} ${c.ruc} ${Array.from(c.contactos).join(' ')} ${Array.from(c.concesionarias).join(' ')}`.toLowerCase();
+        return !q || text.includes(q);
+      });
+      const body = document.getElementById('clientsBody');
+      if (!filtered.length) {
+        body.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">No hay clientes/contratistas que coincidan.</td></tr>';
+        return;
+      }
+      body.innerHTML = filtered.map(c => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 px-3">
+            <div class="font-bold text-slate-900">${escHtml(c.empresa)}</div>
+            <div class="text-[11px] text-slate-500">RUC: ${escHtml(c.ruc || '-')}</div>
+          </td>
+          <td class="py-2 px-3 text-slate-600">${escHtml(Array.from(c.contactos).join(' | ') || '-')}</td>
+          <td class="py-2 px-3 text-blue-700 font-semibold">${escHtml(Array.from(c.concesionarias).join(', ') || '-')}</td>
+          <td class="py-2 px-3 text-center font-semibold text-slate-700">${c.quotes} cot. / ${c.obras} obras</td>
+          <td class="py-2 px-3 text-right font-extrabold text-emerald-700 whitespace-nowrap">${fmt(c.aprobado)}</td>
+        </tr>
+      `).join('');
+    }
+
+    // Auto-restaurar sesión si viene del mismo navegador/pestaña
+    (function initSession() {
+      const savedToken = sessionStorage.getItem(TOKEN_KEY);
+      const savedEmail = sessionStorage.getItem(EMAIL_KEY);
+      if (savedToken) {
+        accessToken = savedToken;
+        enterPanel(savedEmail);
+      }
+    })();
+  </script>
+</body>
+</html>
