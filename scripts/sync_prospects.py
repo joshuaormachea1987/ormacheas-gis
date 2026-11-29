@@ -100,7 +100,13 @@ def _extract_supplier(rel):
 def fetch_oece_prospects(pages=15):
     def _get(page):
         url = OECE_RELEASES_URL.format(page=page)
-        req = urllib.request.Request(url, headers={'User-Agent': 'OrmacheasGIS-Sync/1.0'})
+        req = urllib.request.Request(
+            url,
+            headers={
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                'Accept': 'application/json',
+            },
+        )
         with urllib.request.urlopen(req, timeout=20) as resp:
             return json.loads(resp.read().decode('utf-8')).get('releases', [])
 
@@ -172,7 +178,14 @@ def sync_all(token=None, api_key=None, pages=15):
 
     by_code = {row['codigo_obra']: row for row in existing_rows if row.get('codigo_obra')}
 
-    candidates = list(CURATED_DGER_PROSPECTS) + fetch_oece_prospects(pages=pages)
+    oece_warning = None
+    try:
+        oece_items = fetch_oece_prospects(pages=pages)
+    except Exception as exc:
+        oece_items = []
+        oece_warning = f'OECE no accesible desde este servidor ({exc})'
+
+    candidates = list(CURATED_DGER_PROSPECTS) + oece_items
     # Deduplicate in-batch by codigo_obra
     unique_candidates = {}
     for c in candidates:
@@ -213,7 +226,10 @@ def sync_all(token=None, api_key=None, pages=15):
                 _sb_request(f'prospectos_seace?codigo_obra=eq.{q_code}', method='PATCH', body=patch, token=token, api_key=api_key)
                 updated += 1
 
-    return {'inserted': inserted, 'updated': updated, 'skipped': skipped, 'scanned': len(unique_candidates)}
+    res = {'inserted': inserted, 'updated': updated, 'skipped': skipped, 'scanned': len(unique_candidates)}
+    if oece_warning:
+        res['warning'] = oece_warning
+    return res
 
 
 if __name__ == '__main__':

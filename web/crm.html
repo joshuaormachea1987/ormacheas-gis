@@ -383,7 +383,8 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
         await loadProspects();
-        status.textContent = `✓ Sincronizado: ${data.inserted} nuevos, ${data.updated} actualizados, ${data.skipped} omitidos`;
+        const warnTxt = data.warning ? ` (${data.warning})` : '';
+        status.textContent = `✓ Sincronizado: ${data.inserted} nuevos, ${data.updated} actualizados, ${data.skipped} omitidos${warnTxt}`;
       } catch (err) {
         status.textContent = 'Error al sincronizar';
         alert('No se pudo sincronizar automáticamente: ' + err.message);

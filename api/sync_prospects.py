@@ -33,6 +33,11 @@ class handler(BaseHTTPRequestHandler):
             result = sync_all(token=token, pages=12)
             self._send_json(200, result)
         except urllib.error.HTTPError as e:
-            self._send_json(e.code, {'error': f'Error Supabase/OECE HTTP {e.code}'})
+            detail = ''
+            try:
+                detail = e.read().decode('utf-8', errors='ignore')[:200]
+            except Exception:
+                pass
+            self._send_json(e.code, {'error': f'Error HTTP {e.code} en {e.geturl()}: {detail}'})
         except Exception as e:
             self._send_json(500, {'error': str(e)})
