@@ -1,0 +1,225 @@
+"""Sincronizador de prospectos eléctricos (OECE/SEACE OCDS + DGER) hacia Supabase."""
+
+import concurrent.futures
+import json
+import os
+import re
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+
+SUPABASE_URL = os.environ.get('SUPABASE_URL', 'https://proskulsagclvnmzkuyx.supabase.co').rstrip('/')
+SUPABASE_ANON_KEY = os.environ.get(
+    'SUPABASE_ANON_KEY',
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InByb3NrdWxzYWdjbHZubXprdXl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1NzM4ODQsImV4cCI6MjExMTE0OTg4NH0.t4NAaBe8WFOh5LiTDSaiNOX75BtvyJwD_6Dns1h6tBE',
+)
+
+OECE_RELEASES_URL = 'https://contratacionesabiertas.oece.gob.pe/api/v1/releases?page={page}'
+
+BUYER_MAP = [
+    (r'\bELECTRO NOR OESTE\b|\bELECTRONOROESTE\b|\bENOSA\b', 'ENOSA'),
+    (r'\bELECTRO NORTE\b|\bELECTRONORTE\b|\bENSA\b', 'ENSA'),
+    (r'\bELECTRO NOR MEDIO\b|\bHIDRANDINA\b', 'Hidrandina'),
+    (r'\bELECTROCENTRO\b', 'Electrocentro'),
+    (r'\bELECTRIFICACION RURAL\b|\bDGER\b', 'DGER - MINEM'),
+]
+
+EXCLUDE_WORDS = (
+    'LIMPIEZA', 'MENSAJERIA', 'VIGILANCIA', 'RECLAMOS', 'TRANSPORTE DE BIENES',
+    'SEGUROS', 'ALIMENTARIOS', 'DISPOSITIVOS MEDICOS', 'MEDICAMENTOS', 'TELEFONIA',
+)
+
+WORKS_KEYWORDS = (
+    'ELECTRIFICACION RURAL', 'REDES DE DISTRIBUCION', 'RED PRIMARIA',
+    'RED SECUNDARIA', 'MEDIA TENSION', 'SUBESTACION', 'ALUMBRADO',
+)
+
+CURATED_DGER_PROSPECTS = [
+    {
+        'codigo_obra': '014-2025-MINEM/DGER',
+        'nombre_obra': 'Ampliación de Redes de Distribución en la Zona Norte – Departamento de Puno',
+        'concesionaria': 'DGER - MINEM',
+        'contratista': 'Consorcio Puno Norte',
+        'ruc_contratista': '20614081865',
+        'avance_fisico_pct': 0,
+        'contacto_nombre': 'Carlos Alberto Yturry Mamani (Rep. Común)',
+        'notas': 'LP 0008-2024-MINEM/DGER · S/ 169.29M · 810 días · Sup: Consorcio Supervisor Puno Norte',
+        'fuente': 'DGER-MINEM',
+    },
+    {
+        'codigo_obra': '028-2025-MINEM/DGER',
+        'nombre_obra': 'Saldo de obra: Instalación del SER cuencas de los ríos Cenepa, Comaina, Numpatkay y Santiago (Amazonas)',
+        'concesionaria': 'DGER - MINEM',
+        'contratista': 'Consorcio Cenepa Asociados',
+        'ruc_contratista': '20614477491',
+        'avance_fisico_pct': 0,
+        'contacto_nombre': '',
+        'notas': 'Domicilio: Calle Condamine 365, Iquitos · Sup: Consorcio Amazonas',
+        'fuente': 'DGER-MINEM',
+    },
+    {
+        'codigo_obra': '042-2025-MINEM/DGER',
+        'nombre_obra': 'Creación del servicio de suministro eléctrico domiciliario rural en 11 unidades productoras (Madre de Dios)',
+        'concesionaria': 'DGER - MINEM',
+        'contratista': 'Consorcio Eléctrico Madre de Dios',
+        'ruc_contratista': '',
+        'avance_fisico_pct': 0,
+        'contacto_nombre': '',
+        'notas': 'LP 0006-2025-MINEM/DGER · S/ 112.43M · 630 días · Sup: Consorcio Rubelec - Sering',
+        'fuente': 'DGER-MINEM',
+    },
+]
+
+
+def _detect_concesionaria(buyer_name, blob):
+    for pattern, label in BUYER_MAP:
+        if re.search(pattern, buyer_name):
+            return label
+    if any(k in blob for k in WORKS_KEYWORDS):
+        return 'Otra / Electrificación'
+    return None
+
+
+def _extract_supplier(rel):
+    for award in rel.get('awards') or []:
+        suppliers = award.get('suppliers') or []
+        if suppliers:
+            s = suppliers[0]
+            ruc = ''
+            sid = s.get('id', '')
+            if sid.startswith('PE-RUC-'):
+                ruc = sid.replace('PE-RUC-', '')
+            return s.get('name', '').strip(), ruc
+    for party in rel.get('parties') or []:
+        if 'supplier' in (party.get('roles') or []):
+            ruc = (party.get('identifier') or {}).get('id', '')
+            return party.get('name', '').strip(), ruc
+    return 'Por adjudicar (Convocado)', ''
+
+
+def fetch_oece_prospects(pages=15):
+    def _get(page):
+        url = OECE_RELEASES_URL.format(page=page)
+        req = urllib.request.Request(url, headers={'User-Agent': 'OrmacheasGIS-Sync/1.0'})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return json.loads(resp.read().decode('utf-8')).get('releases', [])
+
+    found = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+        for rels in ex.map(_get, range(1, pages + 1)):
+            for r in rels:
+                buyer = ((r.get('buyer') or {}).get('name') or '').upper()
+                tender = r.get('tender') or {}
+                title = (tender.get('title') or '').strip()
+                desc = (tender.get('description') or '').strip()
+                cat = (tender.get('mainProcurementCategory') or '').lower()
+                blob = f'{buyer} {title} {desc}'.upper()
+
+                if any(ex_w in blob for ex_w in EXCLUDE_WORDS):
+                    continue
+
+                conc = _detect_concesionaria(buyer, blob)
+                if not conc:
+                    continue
+                if conc == 'Otra / Electrificación' and cat != 'works':
+                    continue
+
+                contratista, ruc = _extract_supplier(r)
+                status = tender.get('status', '')
+                date_str = (r.get('date') or '')[:10]
+                codigo = title or r.get('ocid', '')
+                if not codigo:
+                    continue
+
+                found.append({
+                    'codigo_obra': codigo[:120],
+                    'nombre_obra': (desc or title)[:500],
+                    'concesionaria': conc,
+                    'contratista': contratista[:250],
+                    'ruc_contratista': ruc[:20],
+                    'avance_fisico_pct': 0,
+                    'contacto_nombre': '',
+                    'notas': f'OCID: {r.get("ocid", "")} · Estado SEACE: {status} · Fecha: {date_str}',
+                    'fuente': 'OECE-OCDS',
+                })
+    return found
+
+
+def _sb_request(path, method='GET', body=None, token=None, api_key=None):
+    key = api_key or SUPABASE_ANON_KEY
+    auth = token or key
+    headers = {
+        'apikey': key,
+        'Authorization': f'Bearer {auth}',
+        'Content-Type': 'application/json',
+    }
+    if method in ('POST', 'PATCH'):
+        headers['Prefer'] = 'return=minimal'
+    data = json.dumps(body).encode('utf-8') if body is not None else None
+    req = urllib.request.Request(f'{SUPABASE_URL}/rest/v1/{path}', data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        raw = resp.read().decode('utf-8')
+        return json.loads(raw) if raw else None
+
+
+def sync_all(token=None, api_key=None, pages=15):
+    existing_rows = _sb_request(
+        'prospectos_seace?select=id,codigo_obra,nombre_obra,contratista,ruc_contratista,notas',
+        method='GET',
+        token=token,
+        api_key=api_key,
+    ) or []
+
+    by_code = {row['codigo_obra']: row for row in existing_rows if row.get('codigo_obra')}
+
+    candidates = list(CURATED_DGER_PROSPECTS) + fetch_oece_prospects(pages=pages)
+    # Deduplicate in-batch by codigo_obra
+    unique_candidates = {}
+    for c in candidates:
+        unique_candidates[c['codigo_obra']] = c
+
+    inserted = 0
+    updated = 0
+    skipped = 0
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    for code, item in unique_candidates.items():
+        prev = by_code.get(code)
+        if not prev:
+            payload = dict(item)
+            payload['estado'] = 'por_contactar'
+            payload['updated_at'] = now_iso
+            _sb_request('prospectos_seace', method='POST', body=payload, token=token, api_key=api_key)
+            inserted += 1
+        else:
+            changed = (
+                (prev.get('nombre_obra') or '') != item['nombre_obra']
+                or (prev.get('contratista') or '') != item['contratista']
+                or (prev.get('ruc_contratista') or '') != item['ruc_contratista']
+                or (prev.get('notas') or '') != item['notas']
+            )
+            if not changed:
+                skipped += 1
+            else:
+                patch = {
+                    'nombre_obra': item['nombre_obra'],
+                    'contratista': item['contratista'],
+                    'ruc_contratista': item['ruc_contratista'],
+                    'notas': item['notas'],
+                    'fuente': item['fuente'],
+                    'updated_at': now_iso,
+                }
+                q_code = urllib.parse.quote(code, safe='')
+                _sb_request(f'prospectos_seace?codigo_obra=eq.{q_code}', method='PATCH', body=patch, token=token, api_key=api_key)
+                updated += 1
+
+    return {'inserted': inserted, 'updated': updated, 'skipped': skipped, 'scanned': len(unique_candidates)}
+
+
+if __name__ == '__main__':
+    service_key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY')
+    if not service_key:
+        raise SystemExit('Falta SUPABASE_SERVICE_ROLE_KEY en variables de entorno.')
+    pages = int(os.environ.get('SYNC_PAGES', '15'))
+    summary = sync_all(token=service_key, api_key=service_key, pages=pages)
+    print(json.dumps(summary, ensure_ascii=False))

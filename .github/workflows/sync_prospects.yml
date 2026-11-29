@@ -1,0 +1,26 @@
+name: Sincronizar Prospectos GIS (2x día)
+
+on:
+  schedule:
+    # 07:00 AM y 05:00 PM hora Perú (UTC-5)
+    - cron: '0 12,22 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Ejecutar sincronizador de prospectos
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SYNC_PAGES: '20'
+        run: python scripts/sync_prospects.py

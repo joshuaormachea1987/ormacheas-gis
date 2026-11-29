@@ -56,8 +56,14 @@ create table if not exists public.prospectos_seace (
   correo text,
   estado text not null default 'por_contactar', -- 'por_contactar' | 'contactado' | 'cotizado' | 'cerrado'
   notas text,
+  fuente text not null default 'manual',
+  updated_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
+
+create unique index if not exists prospectos_seace_codigo_obra_uidx
+  on public.prospectos_seace (codigo_obra)
+  where codigo_obra is not null;
 
 -- ============================================================================
 -- Seed inicial del Tarifario (basado en COTIZACION GIS 20250705)
