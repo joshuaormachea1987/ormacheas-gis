@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Prospección B2B &amp; CRM GIS (Supabase) | Ormacheas Ingenieros</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 
 <body class="bg-slate-100 text-slate-800 antialiased m-0 p-0">
@@ -74,6 +75,9 @@
           <button id="btnSyncProspects" onclick="syncProspectsNow()"
             class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm">↻
             Sincronizar Obras</button>
+          <button onclick="openInfobrasModal()"
+            class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold shadow-sm">📥
+            Importar Excel INFOBRAS</button>
           <button onclick="loadProspects()"
             class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-semibold">↻
             Actualizar</button>
@@ -292,6 +296,92 @@
         </div>
       </section>
     </main>
+
+    <!-- Modal Importador Excel INFOBRAS -->
+    <div id="infobrasModal" onclick="closeInfobrasModal()" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm p-4 flex items-center justify-center">
+      <div onclick="event.stopPropagation()" class="w-full max-w-5xl max-h-[90vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden text-xs">
+        <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+          <div>
+            <h3 class="font-extrabold text-sm text-slate-900">Importar Excel / CSV de INFOBRAS</h3>
+            <p class="text-[11px] text-slate-500">Filtra automáticamente obras en ejecución de redes MT/BT y electrificación rural para tu cartera.</p>
+          </div>
+          <button onclick="closeInfobrasModal()" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 font-bold text-slate-700">Cerrar ✕</button>
+        </div>
+
+        <div class="p-5 space-y-4 overflow-y-auto flex-1">
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <label class="sm:col-span-2 space-y-1 block">
+              <span class="font-bold text-slate-700">1. Archivo exportado de INFOBRAS (.xlsx, .xls, .csv)</span>
+              <input id="infobrasFile" type="file" accept=".xlsx,.xls,.csv" onchange="handleInfobrasFile(event)" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50" />
+            </label>
+            <label class="space-y-1 block">
+              <span class="font-bold text-slate-700">2. Concesionaria</span>
+              <select id="infobrasConc" onchange="applyInfobrasFilters()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-semibold">
+                <option value="ENOSA">ENOSA</option>
+                <option value="ENSA">ENSA (Electronorte)</option>
+                <option value="Hidrandina">Hidrandina</option>
+                <option value="Electrocentro">Electrocentro</option>
+                <option value="DGER - MINEM">DGER - MINEM</option>
+                <option value="Otra">Otra</option>
+              </select>
+            </label>
+            <div class="text-[11px] text-slate-500 pb-2" id="infobrasFileStats">Ningún archivo cargado</div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4 bg-blue-50/70 border border-blue-200 rounded-xl px-4 py-2.5">
+            <label class="inline-flex items-center gap-1.5 font-bold text-slate-800 cursor-pointer">
+              <input id="fltEnEjecucion" type="checkbox" checked onchange="applyInfobrasFilters()" class="accent-blue-600" />
+              Solo "En Ejecución"
+            </label>
+            <label class="inline-flex items-center gap-1.5 font-bold text-slate-800 cursor-pointer">
+              <input id="fltContrata" type="checkbox" checked onchange="applyInfobrasFilters()" class="accent-blue-600" />
+              Solo Modalidad "Contrata"
+            </label>
+            <label class="inline-flex items-center gap-1.5 font-bold text-slate-800 cursor-pointer">
+              <input id="fltGiroGIS" type="checkbox" checked onchange="applyInfobrasFilters()" class="accent-blue-600" />
+              Solo giro Redes MT/BT &amp; Electrificación (excluye consultorías)
+            </label>
+            <label id="fltAvanceBox" class="hidden inline-flex items-center gap-1.5 font-bold text-slate-800">
+              <span>Avance %:</span>
+              <input id="fltAvMin" type="number" min="0" max="100" value="0" onchange="applyInfobrasFilters()" class="w-12 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-right" />
+              <span>a</span>
+              <input id="fltAvMax" type="number" min="0" max="100" value="100" onchange="applyInfobrasFilters()" class="w-12 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-right" />
+            </label>
+          </div>
+
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="max-h-72 overflow-y-auto">
+              <table class="w-full border-collapse text-[11px]">
+                <thead class="sticky top-0 bg-slate-100 text-slate-600 border-b border-slate-200">
+                  <tr>
+                    <th class="py-2 px-2.5 text-center w-8"><input type="checkbox" checked onchange="toggleAllInfobras(this.checked)" /></th>
+                    <th class="py-2 px-2.5 text-left">Cód. INFOBRAS / CUI</th>
+                    <th class="py-2 px-2.5 text-left">Nombre de la Obra</th>
+                    <th class="py-2 px-2.5 text-left">Estado</th>
+                    <th class="py-2 px-2.5 text-left">Inicio / Monto</th>
+                    <th id="thAvance" class="py-2 px-2.5 text-right hidden">% Avance</th>
+                  </tr>
+                </thead>
+                <tbody id="infobrasPreviewBody" class="divide-y divide-slate-200">
+                  <tr><td colspan="6" class="py-8 text-center text-slate-400">Selecciona tu archivo Excel de INFOBRAS para previsualizar las obras filtradas.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div id="infobrasImportMsg" class="hidden rounded-xl px-3.5 py-2 text-xs font-bold border"></div>
+        </div>
+
+        <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+          <div id="infobrasSelectedCount" class="font-bold text-slate-700">0 obras seleccionadas</div>
+          <div class="flex items-center gap-2">
+            <button onclick="closeInfobrasModal()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 font-bold">Cancelar</button>
+            <button id="btnImportInfobras" onclick="importInfobrasSelected()" disabled class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 text-white font-bold shadow-sm">
+              Importar a Supabase
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <script>
       const SUPABASE_URL = 'https://proskulsagclvnmzkuyx.supabase.co';
@@ -739,6 +829,232 @@
           enterCRM(savedEmail);
         }
       })();
+
+      // =========================================================================
+      // Importador Excel / CSV de INFOBRAS
+      // =========================================================================
+      let infobrasRawRows = [];
+      let infobrasFiltered = [];
+      let infobrasHasAvanceCol = false;
+
+      const GIRO_INCLUDE = [
+        'ELECTRIFICACION', 'ELECTRIFICACIÓN', 'RED ', 'REDES', 'MEDIA TENSION', 'MEDIA TENSIÓN',
+        'BAJA TENSION', 'BAJA TENSIÓN', 'LINEA PRIMARIA', 'LÍNEA PRIMARIA', 'ALIMENTADOR',
+        'DISTRIBUCION', 'DISTRIBUCIÓN', 'MT/BT', 'MT Y BT', 'SED', 'SUBESTACION', 'SUBESTACIÓN',
+        'ALUMBRADO', 'SUMINISTRO ELECTRICO', 'SUMINISTRO ELÉCTRICO', 'ENERGIA ELECTRICA', 'ENERGÍA ELÉCTRICA'
+      ];
+      const GIRO_EXCLUDE = [
+        'CONSULTORIA', 'CONSULTORÍA', 'FORMULACION', 'FORMULACIÓN', 'ESTUDIO DE PREINVERSION',
+        'ESTUDIO DE PREINVERSIÓN', 'ESTUDIOS PI', 'PERFIL', 'EXPEDIENTE TECNICO', 'EXPEDIENTE TÉCNICO'
+      ];
+
+      function openInfobrasModal() {
+        document.getElementById('infobrasImportMsg').classList.add('hidden');
+        document.getElementById('infobrasModal').classList.remove('hidden');
+      }
+
+      function closeInfobrasModal() {
+        document.getElementById('infobrasModal').classList.add('hidden');
+      }
+
+      function normHeader(h) {
+        return String(h || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      }
+
+      function detectConcFromFilename(name) {
+        const u = String(name || '').toUpperCase();
+        if (u.includes('ELECTRONOROESTE') || u.includes('ENOSA')) return 'ENOSA';
+        if (u.includes('ELECTRONORTE') || u.includes('ENSA')) return 'ENSA';
+        if (u.includes('HIDRANDINA')) return 'Hidrandina';
+        if (u.includes('ELECTROCENTRO')) return 'Electrocentro';
+        if (u.includes('DGER') || u.includes('ELECTRIFICACION')) return 'DGER - MINEM';
+        return null;
+      }
+
+      function handleInfobrasFile(ev) {
+        const file = ev.target.files[0];
+        if (!file) return;
+        if (typeof XLSX === 'undefined') {
+          alert('La librería Excel aún está cargando. Espera unos segundos e intenta de nuevo.');
+          return;
+        }
+        const detected = detectConcFromFilename(file.name);
+        if (detected) document.getElementById('infobrasConc').value = detected;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+          infobrasRawRows = rows.map(r => {
+            const map = {};
+            Object.keys(r).forEach(k => { map[normHeader(k)] = r[k]; });
+            const codigo = String(map['codigo infobras'] || map['codigo de infobras'] || map['codigo'] || '').trim();
+            const cui = String(map['codigo unico de inversion'] || map['cui'] || '').trim();
+            const snip = String(map['codigo snip'] || '').trim();
+            const nombre = String(map['nombre de la obra'] || map['obra'] || '').trim();
+            const modalidad = String(map['modalidad de ejecucion'] || map['modalidad'] || '').trim();
+            const estado = String(map['estado de obra'] || map['estado'] || '').trim();
+            const inicio = String(map['fecha de inicio'] || '').trim();
+            const monto = String(map['monto expediente tecnico'] || map['monto'] || '').trim();
+            const contratista = String(map['contratista'] || map['empresa'] || '').trim();
+            const avKey = Object.keys(map).find(k => k.includes('avance') && k.includes('fisic'));
+            const avance = avKey ? parseFloat(String(map[avKey]).replace('%', '').trim() || '0') || 0 : null;
+            return { codigo, cui, snip, nombre, modalidad, estado, inicio, monto, contratista, avance };
+          }).filter(x => x.codigo && x.nombre);
+
+          infobrasHasAvanceCol = infobrasRawRows.some(r => r.avance !== null);
+          document.getElementById('fltAvanceBox').classList.toggle('hidden', !infobrasHasAvanceCol);
+          document.getElementById('thAvance').classList.toggle('hidden', !infobrasHasAvanceCol);
+          document.getElementById('infobrasFileStats').textContent = `${infobrasRawRows.length} filas leídas`;
+          applyInfobrasFilters();
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function applyInfobrasFilters() {
+        const onlyEjec = document.getElementById('fltEnEjecucion').checked;
+        const onlyContrata = document.getElementById('fltContrata').checked;
+        const onlyGiro = document.getElementById('fltGiroGIS').checked;
+        const avMin = parseFloat(document.getElementById('fltAvMin').value || '0') || 0;
+        const avMax = parseFloat(document.getElementById('fltAvMax').value || '100') || 100;
+
+        infobrasFiltered = infobrasRawRows.filter(r => {
+          if (onlyEjec && !normHeader(r.estado).includes('en ejecucion')) return false;
+          if (onlyContrata && !normHeader(r.modalidad).includes('contrata')) return false;
+          if (onlyGiro) {
+            const u = r.nombre.toUpperCase();
+            if (GIRO_EXCLUDE.some(ex => u.startsWith(ex) || u.includes('CONSULTORIAS DE OBRA') || u.includes('CONSULTORÍAS DE OBRA'))) return false;
+            if (!GIRO_INCLUDE.some(inc => u.includes(inc))) return false;
+          }
+          if (infobrasHasAvanceCol && r.avance !== null) {
+            if (r.avance < avMin || r.avance > avMax) return false;
+          }
+          return true;
+        }).map(r => ({ ...r, checked: true }));
+
+        renderInfobrasPreview();
+      }
+
+      function renderInfobrasPreview() {
+        const body = document.getElementById('infobrasPreviewBody');
+        if (!infobrasFiltered.length) {
+          body.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">No hay obras que coincidan con los filtros seleccionados.</td></tr>';
+          updateInfobrasSelectedCount();
+          return;
+        }
+        body.innerHTML = infobrasFiltered.map((r, i) => {
+          const montoFmt = r.monto && !isNaN(Number(r.monto))
+            ? 'S/ ' + Number(r.monto).toLocaleString('es-PE', { maximumFractionDigits: 0 })
+            : (r.monto || '-');
+          const inicioShort = r.inicio ? r.inicio.split(' ')[0] : '-';
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2 px-2.5 text-center"><input type="checkbox" ${r.checked ? 'checked' : ''} onchange="infobrasFiltered[${i}].checked=this.checked; updateInfobrasSelectedCount();" /></td>
+              <td class="py-2 px-2.5 whitespace-nowrap">
+                <div class="font-bold text-slate-900">${r.codigo}</div>
+                <div class="text-[10px] text-slate-500">CUI: ${r.cui && r.cui !== '0' ? r.cui : '-'}</div>
+              </td>
+              <td class="py-2 px-2.5 text-slate-800 font-medium">${r.nombre}</td>
+              <td class="py-2 px-2.5 whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${normHeader(r.estado).includes('en ejecucion') ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}">${r.estado}</span>
+              </td>
+              <td class="py-2 px-2.5 whitespace-nowrap text-slate-600">
+                <div>${inicioShort}</div>
+                <div class="font-semibold text-slate-800">${montoFmt}</div>
+              </td>
+              ${infobrasHasAvanceCol ? `<td class="py-2 px-2.5 text-right font-bold">${r.avance !== null ? r.avance + '%' : '-'}</td>` : ''}
+            </tr>
+          `;
+        }).join('');
+        updateInfobrasSelectedCount();
+      }
+
+      function toggleAllInfobras(checked) {
+        infobrasFiltered.forEach(r => { r.checked = checked; });
+        renderInfobrasPreview();
+      }
+
+      function updateInfobrasSelectedCount() {
+        const n = infobrasFiltered.filter(r => r.checked).length;
+        document.getElementById('infobrasSelectedCount').textContent = `${n} de ${infobrasFiltered.length} obras seleccionadas`;
+        document.getElementById('btnImportInfobras').disabled = n === 0;
+      }
+
+      async function importInfobrasSelected() {
+        const selected = infobrasFiltered.filter(r => r.checked);
+        if (!selected.length || !accessToken) return;
+        const btn = document.getElementById('btnImportInfobras');
+        const msgEl = document.getElementById('infobrasImportMsg');
+        btn.disabled = true;
+        btn.textContent = 'Importando...';
+        const conc = document.getElementById('infobrasConc').value;
+
+        try {
+          const byCode = {};
+          prospects.forEach(p => { if (p.codigo_obra) byCode[p.codigo_obra] = p; });
+
+          let inserted = 0, updated = 0, skipped = 0;
+          const headers = {
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'return=minimal'
+          };
+
+          for (const r of selected) {
+            const code = `INF-${r.codigo}`;
+            const montoTxt = r.monto && !isNaN(Number(r.monto))
+              ? 'S/ ' + Number(r.monto).toLocaleString('es-PE', { maximumFractionDigits: 2 })
+              : (r.monto || '-');
+            const notas = `INFOBRAS: ${r.codigo} · CUI: ${r.cui && r.cui !== '0' ? r.cui : '-'} · Estado: ${r.estado} · Inicio: ${r.inicio ? r.inicio.split(' ')[0] : '-'} · Monto: ${montoTxt}`;
+            const prev = byCode[code];
+            if (!prev) {
+              const payload = {
+                codigo_obra: code,
+                nombre_obra: r.nombre.slice(0, 500),
+                concesionaria: conc,
+                contratista: r.contratista || `${conc} (Ver ficha INFOBRAS ${r.codigo})`,
+                avance_fisico_pct: r.avance !== null ? r.avance : 0,
+                notas,
+                fuente: 'INFOBRAS',
+                estado: 'por_contactar'
+              };
+              const res = await fetch(`${SUPABASE_URL}/rest/v1/prospectos_seace`, { method: 'POST', headers, body: JSON.stringify(payload) });
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              inserted++;
+            } else {
+              const newAv = r.avance !== null ? r.avance : Number(prev.avance_fisico_pct || 0);
+              const changed = prev.nombre_obra !== r.nombre.slice(0, 500) || prev.notas !== notas || Number(prev.avance_fisico_pct || 0) !== newAv;
+              if (!changed) {
+                skipped++;
+              } else {
+                const patch = {
+                  nombre_obra: r.nombre.slice(0, 500),
+                  avance_fisico_pct: newAv,
+                  notas,
+                  fuente: 'INFOBRAS',
+                  updated_at: new Date().toISOString()
+                };
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/prospectos_seace?codigo_obra=eq.${encodeURIComponent(code)}`, { method: 'PATCH', headers, body: JSON.stringify(patch) });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                updated++;
+              }
+            }
+          }
+
+          await loadProspects();
+          msgEl.textContent = `✓ Importación completada: ${inserted} nuevas, ${updated} actualizadas, ${skipped} omitidas.`;
+          msgEl.className = 'rounded-xl px-3.5 py-2 text-xs font-bold border bg-emerald-50 border-emerald-200 text-emerald-800';
+          showSyncBanner(`✓ INFOBRAS: ${inserted} nuevas, ${updated} actualizadas, ${skipped} omitidas.`);
+        } catch (err) {
+          msgEl.textContent = 'Error al importar: ' + err.message;
+          msgEl.className = 'rounded-xl px-3.5 py-2 text-xs font-bold border bg-rose-50 border-rose-200 text-rose-800';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Importar a Supabase';
+        }
+      }
     </script>
   </div>
 </body>
