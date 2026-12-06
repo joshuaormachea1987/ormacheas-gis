@@ -7,8 +7,8 @@
 ## 1. Objetivo del Proyecto
 Posicionar comercialmente a **Ormacheas Ingenieros — Soluciones GIS** (sede en **Piura, Perú**, atención presencial y remota a nivel nacional) para captar de forma directa y recurrente a **empresas contratistas del rubro eléctrico y de telecomunicaciones** que requieren servicios especializados de graficación, actualización y supervisión en **GE Smallworld Electric Office / PNI**.
 
-* **Mercado objetivo principal:** Contratistas de electrificación rural y redes MT/BT que ejecutan obras para el **Grupo Distriluz** (**ENOSA, ENSA, Hidrandina, Electrocentro**) y la **DGER - MINEM**.
-* **Mercado objetivo secundario:** Contratistas homologadas de planta externa (FTTH / HFC) para **Claro Perú (Smallworld PNI)** y proyectos privados de media tensión.
+* **Mercado objetivo principal (GE Smallworld Electric Office):** Contratistas de electrificación rural y redes MT/BT que ejecutan obras para el **Grupo Distriluz** (**ENOSA, ENSA, Hidrandina, Electrocentro**), **Electro Oriente, Electro Ucayali, Electrosur, SEAL, Electro Dunas, Pluz Energía** y la **DGER - MINEM**.
+* **Mercado objetivo secundario (Entornos GIS Estándar — QGIS / ArcGIS / GDB / CAD):** Contratistas de obras eléctricas en concesionarias sin Smallworld (**Electro Puno, Electro Sur Este - ELSE, ADINELSA** y proyectos privados MT/BT) aprovechando el flujo de depuración en **QGIS, AutoCAD, Python, SQL y Excel**.
 * **Diferenciador técnico:** Cero graficaciones a ciegas; georreferenciación al milímetro combinando **GE Smallworld, QGIS, AutoCAD, MapInfo, Excel, Power Query, Python, SQL, Google Earth y Google Maps**.
 * **Respaldo comprobado:** `+2,100` localidades graficadas y `+6` años de experiencia (proyectos ejecutados con **PACOSA S.A.C., Consorcio GUVI, Megacables S.A.C. y Servicios Técnicos Zorritos S.R.L.**).
 * **Contacto comercial:** WhatsApp `+51 968 111 592` · Correo `jormachea1990@hotmail.com` · RUC `10441821170`.

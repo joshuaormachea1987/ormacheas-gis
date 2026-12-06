@@ -321,6 +321,11 @@
                 <option value="ENSA">ENSA (Electronorte)</option>
                 <option value="Hidrandina">Hidrandina</option>
                 <option value="Electrocentro">Electrocentro</option>
+                <option value="Electro Oriente">Electro Oriente</option>
+                <option value="Electro Ucayali">Electro Ucayali</option>
+                <option value="Electrosur / SEAL">Electrosur / SEAL</option>
+                <option value="Electro Puno">Electro Puno</option>
+                <option value="Electro Sur Este">Electro Sur Este (ELSE)</option>
                 <option value="DGER - MINEM">DGER - MINEM</option>
                 <option value="Otra">Otra</option>
               </select>
@@ -867,6 +872,12 @@
         if (u.includes('ELECTRONORTE') || u.includes('ENSA')) return 'ENSA';
         if (u.includes('HIDRANDINA')) return 'Hidrandina';
         if (u.includes('ELECTROCENTRO')) return 'Electrocentro';
+        if (u.includes('ELECTRO ORIENTE') || u.includes('ELECTROORIENTE')) return 'Electro Oriente';
+        if (u.includes('ELECTRO UCAYALI') || u.includes('ELECTROUCAYALI')) return 'Electro Ucayali';
+        if (u.includes('ELECTROSUR') && !u.includes('ESTE')) return 'Electrosur / SEAL';
+        if (u.includes('SEAL')) return 'Electrosur / SEAL';
+        if (u.includes('ELECTRO PUNO') || u.includes('ELECTROPUNO')) return 'Electro Puno';
+        if (u.includes('ELECTRO SUR ESTE') || u.includes('ELSE')) return 'Electro Sur Este';
         if (u.includes('DGER') || u.includes('ELECTRIFICACION')) return 'DGER - MINEM';
         return null;
       }

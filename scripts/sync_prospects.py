@@ -21,6 +21,12 @@ BUYER_MAP = [
     (r'\bELECTRO NORTE\b|\bELECTRONORTE\b|\bENSA\b', 'ENSA'),
     (r'\bELECTRO NOR MEDIO\b|\bHIDRANDINA\b', 'Hidrandina'),
     (r'\bELECTROCENTRO\b', 'Electrocentro'),
+    (r'\bELECTRO ORIENTE\b|\bELOR\b', 'Electro Oriente'),
+    (r'\bELECTRO UCAYALI\b', 'Electro Ucayali'),
+    (r'\bELECTROSUR\b', 'Electrosur'),
+    (r'\bSOCIEDAD ELECTRICA DEL SUR OESTE\b|\bSEAL\b', 'SEAL'),
+    (r'\bELECTRO PUNO\b', 'Electro Puno'),
+    (r'\bELECTRO SUR ESTE\b|\bELSE\b', 'Electro Sur Este'),
     (r'\bELECTRIFICACION RURAL\b|\bDGER\b', 'DGER - MINEM'),
 ]
 
