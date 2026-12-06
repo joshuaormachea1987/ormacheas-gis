@@ -263,6 +263,7 @@
         }
         accessToken = data.access_token;
         sessionStorage.setItem(TOKEN_KEY, accessToken);
+        if (data.refresh_token) sessionStorage.setItem('ormacheas_refresh_token', data.refresh_token);
         sessionStorage.setItem(EMAIL_KEY, email);
         enterPanel(email);
       } catch (err) {

@@ -138,6 +138,7 @@
     }
 
     const TOKEN_KEY = 'ormacheas_admin_token';
+    const REFRESH_KEY = 'ormacheas_refresh_token';
     const EMAIL_KEY = 'ormacheas_admin_email';
 
     function updateAuthUI() {
@@ -179,6 +180,7 @@
         accessToken = data.access_token;
         adminEmail = email;
         sessionStorage.setItem(TOKEN_KEY, accessToken);
+        if (data.refresh_token) sessionStorage.setItem(REFRESH_KEY, data.refresh_token);
         sessionStorage.setItem(EMAIL_KEY, email);
         updateAuthUI();
         await loadTariffFromDB();
@@ -193,14 +195,59 @@
       if (e.key === 'Enter') signIn();
     });
 
-    function signOut() {
+    function signOut(expiredMsg = '') {
       accessToken = null;
       adminEmail = '';
       tariff = [];
       sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(REFRESH_KEY);
       sessionStorage.removeItem(EMAIL_KEY);
       document.getElementById('loginPass').value = '';
       updateAuthUI();
+      if (expiredMsg) {
+        const errEl = document.getElementById('loginError');
+        errEl.textContent = expiredMsg;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    async function tryRefreshSession() {
+      const rt = sessionStorage.getItem(REFRESH_KEY);
+      if (!rt) return false;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+          method: 'POST',
+          headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: rt })
+        });
+        if (!res.ok) return false;
+        const data = await res.json();
+        if (!data.access_token) return false;
+        accessToken = data.access_token;
+        sessionStorage.setItem(TOKEN_KEY, accessToken);
+        if (data.refresh_token) sessionStorage.setItem(REFRESH_KEY, data.refresh_token);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function authFetch(url, options) {
+      let res = await fetch(url, options);
+      if (res.status === 401) {
+        const refreshed = await tryRefreshSession();
+        if (refreshed) {
+          const nextOpts = Object.assign({}, options, {
+            headers: Object.assign({}, options.headers, { 'Authorization': `Bearer ${accessToken}` })
+          });
+          res = await fetch(url, nextOpts);
+        }
+        if (res.status === 401) {
+          signOut('Tu sesión expiró (1 hora). Inicia sesión nuevamente para guardar cambios.');
+          throw new Error('Sesión expirada');
+        }
+      }
+      return res;
     }
 
     async function loadTariffFromDB() {
@@ -280,7 +327,7 @@
       try {
         for (const id of dirtyIds) {
           const item = tariff.find(t => t.id === id);
-          const res = await fetch(`${SUPABASE_URL}/rest/v1/tarifario_gis?id=eq.${id}`, {
+          const res = await authFetch(`${SUPABASE_URL}/rest/v1/tarifario_gis?id=eq.${id}`, {
             method: 'PATCH',
             headers: {
               'apikey': SUPABASE_ANON_KEY,
@@ -311,7 +358,7 @@
       if (!componente) return;
 
       try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/tarifario_gis`, {
+        const res = await authFetch(`${SUPABASE_URL}/rest/v1/tarifario_gis`, {
           method: 'POST',
           headers: {
             'apikey': SUPABASE_ANON_KEY,
@@ -339,7 +386,7 @@
     async function deactivateItem(id) {
       if (!accessToken) return;
       try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/tarifario_gis?id=eq.${id}`, {
+        const res = await authFetch(`${SUPABASE_URL}/rest/v1/tarifario_gis?id=eq.${id}`, {
           method: 'PATCH',
           headers: {
             'apikey': SUPABASE_ANON_KEY,
